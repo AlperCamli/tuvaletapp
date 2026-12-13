@@ -1,0 +1,42 @@
+name: iOS
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Derle ve test et
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Araç sürümleri
+        run: xcodebuild -version && swift --version
+
+      - name: Çekirdek testleri
+        run: swift test
+
+      - name: Uygulamayı derle (iOS Simulator)
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project TemizMi.xcodeproj \
+            -target TemizMi \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee build.log | grep -E "error:|warning: unre|BUILD (SUCCEEDED|FAILED)|^\*\*" || true
+          # Derleme hatalarını iş özetinde görünür kıl.
+          grep -E "^/.*: error:" build.log | sort -u | while IFS= read -r line; do
+            file=$(echo "$line" | cut -d: -f1 | sed "s#^$PWD/##")
+            ln=$(echo "$line" | cut -d: -f2)
+            msg=$(echo "$line" | cut -d: -f5-)
+            echo "::error file=$file,line=$ln::$msg"
+          done
+          grep -q "BUILD SUCCEEDED" build.log
