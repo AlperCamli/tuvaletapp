@@ -80,6 +80,8 @@ struct MapScreen: View {
                     Text("Yakındaki tuvaletler yükleniyor…").font(.app(14)).foregroundStyle(Theme.muted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+            } else if store.needsFirstLoad {
+                LoadFailedView()
             } else if store.locationDenied {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Konumun kapalı").font(.app(17, .bold))
@@ -144,6 +146,26 @@ struct MapScreen: View {
             }
         } else if let url = URL(string: UIApplication.openSettingsURLString) {
             UIApplication.shared.open(url)
+        }
+    }
+}
+
+/// İlk yükleme yapılamadığında gösterilen açıklama ve yeniden deneme düğmesi.
+struct LoadFailedView: View {
+    @EnvironmentObject private var store: AppStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Tuvaletler yüklenemedi").font(.app(17, .bold))
+                Text(store.offline ? "Bağlantı yok. Bağlantın gelince yeniden dene."
+                                   : "Bir şeyler ters gitti. Birazdan yeniden dene.")
+                    .font(.app(14))
+                    .foregroundStyle(Theme.muted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Tekrar dene") { store.retryLoad() }
+                .buttonStyle(.appSecondary)
         }
     }
 }

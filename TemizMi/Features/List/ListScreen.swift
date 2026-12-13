@@ -30,6 +30,10 @@ struct ListScreen: View {
                 let rows = store.sortedPlaces
                 if store.isLoading && !store.hasLoaded {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+                } else if store.needsFirstLoad {
+                    LoadFailedView()
+                        .card(padding: 16)
+                        .padding(.horizontal, 14)
                 } else if rows.isEmpty {
                     VStack(spacing: 12) {
                         Text("Bu filtrelere uyan tuvalet yok").font(.app(18, .bold))

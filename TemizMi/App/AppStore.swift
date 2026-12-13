@@ -124,7 +124,7 @@ final class AppStore: ObservableObject {
 
         pathMonitor.pathUpdateHandler = { [weak self] path in
             let online = path.status == .satisfied
-            Task { @MainActor in self?.isOnline = online }
+            Task { @MainActor in self?.connectivityChanged(online) }
         }
         pathMonitor.start(queue: DispatchQueue(label: "temizmi.network"))
     }
@@ -137,7 +137,7 @@ final class AppStore: ObservableObject {
     }
 
     func load(around center: Coordinate) async {
-        guard !offline else { return }
+        guard !offline, !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
         do {
@@ -149,8 +149,21 @@ final class AppStore: ObservableObject {
             lastSync = Date()
             hasLoaded = true
         } catch {
-            if !hasLoaded { showToast("Tuvaletler yüklenemedi. Tekrar dene.") }
+            showToast("Tuvaletler yüklenemedi. Tekrar dene.")
         }
+    }
+
+    /// İlk yükleme henüz yapılamadı (ör. açılışta bağlantı yoktu).
+    var needsFirstLoad: Bool { !hasLoaded && !isLoading }
+
+    func retryLoad() {
+        Task { await load(around: location.coordinate ?? anchor) }
+    }
+
+    private func connectivityChanged(_ online: Bool) {
+        isOnline = online
+        // Bağlantı geri geldiyse ve elde veri yoksa kendiliğinden yükle.
+        if online, onboardingDone, needsFirstLoad, !demoOffline { retryLoad() }
     }
 
     private func locationUpdated(_ c: Coordinate) {

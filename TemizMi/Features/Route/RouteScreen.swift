@@ -14,9 +14,18 @@ struct RouteScreen: View {
         store.locationDenied ? store.anchor : (store.location.coordinate ?? store.anchor)
     }
 
+    /// Gerçek konum yoksa başlangıç noktası elle çizilir.
+    private var showsOriginDot: Bool {
+        store.locationDenied || store.location.coordinate == nil
+    }
+
+    private var lineStyle: StrokeStyle {
+        StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round, dash: [2, 11])
+    }
+
     var body: some View {
         Map(position: $camera) {
-            if store.locationDenied || store.location.coordinate == nil {
+            if showsOriginDot {
                 Annotation("Başlangıç", coordinate: origin.cl) {
                     Circle()
                         .fill(Theme.primary)
@@ -24,15 +33,15 @@ struct RouteScreen: View {
                         .overlay(Circle().strokeBorder(Theme.surface, lineWidth: 3))
                 }
                 .annotationTitles(.hidden)
-            } else {
+            }
+            if !showsOriginDot {
                 UserAnnotation()
             }
             if let route {
-                MapPolyline(route.polyline)
-                    .stroke(Theme.primary, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round, dash: [2, 11]))
-            } else {
-                MapPolyline(coordinates: [origin.cl, place.coordinate.cl])
-                    .stroke(Theme.primary, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round, dash: [2, 11]))
+                MapPolyline(route.polyline).stroke(Theme.primary, style: lineStyle)
+            }
+            if route == nil {
+                MapPolyline(coordinates: [origin.cl, place.coordinate.cl]).stroke(Theme.primary, style: lineStyle)
             }
             Annotation(place.name, coordinate: place.coordinate.cl, anchor: .bottom) {
                 ScorePin(place: place)
@@ -57,7 +66,7 @@ struct RouteScreen: View {
 
     private var topBar: some View {
         HStack(spacing: 10) {
-            IconButton(systemImage: "chevron.left", label: "Geri", background: Theme.surface, shadow: true) { dismiss() }
+            IconButton(systemImage: "chevron.left", label: "Geri", fill: Theme.surface, shadow: true) { dismiss() }
             VStack(alignment: .leading, spacing: 1) {
                 Text(place.name).font(.app(15, .bold))
                 Text(place.area).font(.app(13)).foregroundStyle(Theme.muted)

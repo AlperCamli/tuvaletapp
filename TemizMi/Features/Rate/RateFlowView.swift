@@ -156,7 +156,7 @@ struct RateFlowView: View {
             HStack(spacing: 10) {
                 if index > 0 {
                     Button("Geri") { goBack(from: index) }
-                        .buttonStyle(.app(.secondary, fullWidth: false))
+                        .buttonStyle(.appSecondary)
                         .frame(width: 100)
                 }
                 Button(RatingForm.nextLabel(step: current, isLast: isLast, answers)) {

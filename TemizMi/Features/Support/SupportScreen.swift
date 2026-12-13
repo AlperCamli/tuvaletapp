@@ -206,7 +206,7 @@ struct SupportScreen: View {
         let donated = store.user.donatedAmount
 
         return VStack(spacing: 14) {
-            CelebrationIcon(systemImage: "heart", background: Theme.primary, foreground: Theme.onPrimary)
+            CelebrationIcon(systemImage: "heart", circleColor: Theme.primary, iconColor: Theme.onPrimary)
                 .padding(.top, 36)
                 .padding(.bottom, 6)
             Text("Teşekkürler!")

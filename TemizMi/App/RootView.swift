@@ -135,6 +135,7 @@ struct TabBar: View {
         }
         .padding(.horizontal, 12)
         .padding(.top, 6)
+        .padding(.bottom, 2)
         .background(alignment: .top) {
             Theme.surface.ignoresSafeArea(edges: .bottom)
         }

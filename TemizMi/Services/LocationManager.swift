@@ -8,10 +8,12 @@ final class LocationManager: NSObject, ObservableObject {
     @Published private(set) var status: CLAuthorizationStatus
     @Published private(set) var coordinate: Coordinate?
 
-    private let manager = CLLocationManager()
+    private let manager: CLLocationManager
     private var permissionWaiters: [CheckedContinuation<Void, Never>] = []
 
     override init() {
+        let manager = CLLocationManager()
+        self.manager = manager
         status = manager.authorizationStatus
         super.init()
         manager.delegate = self

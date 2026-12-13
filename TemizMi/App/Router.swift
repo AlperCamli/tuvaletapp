@@ -84,7 +84,7 @@ final class Router: ObservableObject {
         searchOpen = false
         if let tab {
             self.tab = tab
-            if tab == .profile { profilePath = [] }
+            profilePath = []
         }
     }
 

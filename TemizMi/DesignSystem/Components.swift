@@ -52,7 +52,7 @@ extension ButtonStyle where Self == AppButtonStyle {
 struct IconButton: View {
     let systemImage: String
     let label: String
-    var background: Color = Theme.surface2
+    var fill: Color = Theme.surface2
     var circular = false
     var shadow = false
     let action: () -> Void
@@ -63,7 +63,7 @@ struct IconButton: View {
                 .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(Theme.ink)
                 .frame(width: 44, height: 44)
-                .background(background, in: RoundedRectangle(cornerRadius: circular ? 22 : 14, style: .continuous))
+                .background(fill, in: RoundedRectangle(cornerRadius: circular ? 22 : 14, style: .continuous))
                 .shadow(color: shadow ? Theme.shadow : .clear, radius: 10, y: 6)
         }
         .buttonStyle(.plain)
@@ -494,8 +494,8 @@ struct ConfettiBurst: View {
 /// Konfetiyle birlikte büyüyerek gelen yuvarlak simge.
 struct CelebrationIcon: View {
     let systemImage: String
-    var background: Color = Theme.okBg
-    var foreground: Color = Theme.okInk
+    var circleColor: Color = Theme.okBg
+    var iconColor: Color = Theme.okInk
 
     @State private var shown = false
 
@@ -504,9 +504,9 @@ struct CelebrationIcon: View {
             ConfettiBurst()
             Image(systemName: systemImage)
                 .font(.system(size: 52, weight: .bold))
-                .foregroundStyle(foreground)
+                .foregroundStyle(iconColor)
                 .frame(width: 120, height: 120)
-                .background(background, in: Circle())
+                .background(circleColor, in: Circle())
                 .scaleEffect(shown ? 1 : 0.4)
                 .opacity(shown ? 1 : 0)
         }
