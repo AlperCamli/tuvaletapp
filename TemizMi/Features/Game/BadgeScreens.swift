@@ -179,7 +179,7 @@ struct BadgeDetailSheet: View {
             VStack(spacing: 12) {
                 MedalView(badge: badge, earned: earned, size: 132)
                     .padding(.top, 22)
-                Text(isHidden ? "Gizli rozet" : badge.name)
+                Text(hidden ? "Gizli rozet" : badge.name)
                     .font(.app(24, .extraBold))
                     .accessibilityAddTraits(.isHeader)
                 HStack(spacing: 6) {
