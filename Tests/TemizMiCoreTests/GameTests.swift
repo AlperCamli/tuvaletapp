@@ -1,0 +1,306 @@
+import XCTest
+@testable import TemizMiCore
+
+final class GameTests: XCTestCase {
+    private let cal = GameRules.calendar
+
+    private func date(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 15, _ min: Int = 0) -> Date {
+        cal.date(from: DateComponents(year: y, month: m, day: d, hour: h, minute: min))!
+    }
+
+    private func event(_ score: Int, _ place: String, _ when: Date, verified: Bool = true) -> RatingEvent {
+        RatingEvent(score: score, placeID: place, placeName: place, date: when, verified: verified)
+    }
+
+    func testK1PicksOneMainAnimation() {
+        XCTAssertEqual(GameRules.mainAnimation(score: 1, firstToday: true, totalAfter: 10, todayCountAfter: 1), .stamp)
+        XCTAssertEqual(GameRules.mainAnimation(score: 2, firstToday: false, totalAfter: 3, todayCountAfter: 2), .stamp)
+        XCTAssertEqual(GameRules.mainAnimation(score: 5, firstToday: true, totalAfter: 3, todayCountAfter: 1), .flush)
+        XCTAssertEqual(GameRules.mainAnimation(score: 4, firstToday: false, totalAfter: 20, todayCountAfter: 3), .flush)
+        XCTAssertEqual(GameRules.mainAnimation(score: 3, firstToday: false, totalAfter: 7, todayCountAfter: 2), .drop)
+        XCTAssertEqual(GameRules.mainAnimation(score: 5, firstToday: false, totalAfter: 7, todayCountAfter: 6), .drop)
+        XCTAssertEqual(GameRules.mainAnimation(score: 5, firstToday: false, totalAfter: 7, todayCountAfter: 2), .bubbles)
+    }
+
+    func testFirstRatingGivesBadgeAndFlush() {
+        var g = GameState()
+        let out = g.record(event(5, "a", date(2026, 6, 1)))
+        XCTAssertTrue(out.counted)
+        XCTAssertEqual(out.main, .flush)
+        XCTAssertEqual(out.newBadges, ["ilk"])
+        XCTAssertEqual(out.extras, [.badge("ilk")])
+        XCTAssertEqual(g.total, 1)
+        XCTAssertEqual(g.streak, 1)
+        XCTAssertTrue(g.owns(GameCatalog.item("pati")!))
+        XCTAssertFalse(g.unseen.contains("ilk"), "animasyonu oynayan rozet görülmüş sayılır")
+    }
+
+    func testStreakGrowsOnConsecutiveDaysAndResetsAfterGap() {
+        var g = GameState()
+        _ = g.record(event(4, "a", date(2026, 6, 1)))
+        _ = g.record(event(4, "b", date(2026, 6, 2)))
+        let third = g.record(event(4, "c", date(2026, 6, 3)))
+        XCTAssertEqual(g.streak, 3)
+        XCTAssertTrue(third.newBadges.contains("isinma"))
+        XCTAssertTrue(third.extras.contains(.milestone(.streak(days: 3))))
+        _ = g.record(event(4, "d", date(2026, 6, 6)))
+        XCTAssertEqual(g.streak, 1)
+        XCTAssertEqual(g.longestStreak, 3)
+    }
+
+    func testSecondRatingSameDayDoesNotTouchStreak() {
+        var g = GameState()
+        _ = g.record(event(4, "a", date(2026, 6, 1, 10)))
+        let out = g.record(event(5, "b", date(2026, 6, 1, 12)))
+        XCTAssertEqual(g.streak, 1)
+        XCTAssertEqual(out.main, .bubbles)
+        XCTAssertEqual(g.total, 2)
+    }
+
+    func testFairPlay() {
+        var g = GameState()
+        let unverified = g.record(event(5, "a", date(2026, 6, 1, 10), verified: false))
+        XCTAssertFalse(unverified.counted)
+        XCTAssertNotNil(unverified.notCountedReason)
+        XCTAssertEqual(g.total, 0)
+
+        _ = g.record(event(5, "a", date(2026, 6, 1, 11)))
+        let samePlace = g.record(event(4, "a", date(2026, 6, 1, 13)))
+        XCTAssertFalse(samePlace.counted)
+        XCTAssertEqual(g.total, 1)
+
+        _ = g.record(event(5, "b", date(2026, 6, 1, 14, 0)))
+        _ = g.record(event(5, "c", date(2026, 6, 1, 14, 0)))
+        let tooFast = g.record(event(5, "d", date(2026, 6, 1, 14, 0)))
+        XCTAssertFalse(tooFast.counted)
+        let later = g.record(event(5, "d", date(2026, 6, 1, 14, 5)))
+        XCTAssertTrue(later.counted)
+        XCTAssertEqual(g.total, 4)
+    }
+
+    func testDemoUserEarnsExplorerOnTenthRating() {
+        let now = date(2026, 12, 14)
+        var g = GameState.demo(now: now)
+        XCTAssertEqual(g.total, 9)
+        let out = g.record(event(5, "p1", now))
+        XCTAssertEqual(g.total, 10)
+        XCTAssertEqual(g.streak, 3, "dünden süren seri bugün uzar")
+        XCTAssertEqual(out.main, .flush)
+        XCTAssertTrue(out.newBadges.contains("kasif"))
+        XCTAssertTrue(out.newBadges.contains("isinma"))
+        XCTAssertEqual(out.extras.count, 2, "en fazla 2 ek an oynar")
+        XCTAssertTrue(g.owns(GameCatalog.item("safari")!))
+    }
+
+    func testExtrasAreCappedAndRestWaitInProfile() {
+        let now = date(2026, 12, 14)
+        var g = GameState.demo(now: now)
+        let out = g.record(event(5, "p1", now))
+        let all = out.newBadges.count + 2 // seri 3 ve toplam 10 eşikleri
+        XCTAssertEqual(out.extras.count, 2)
+        XCTAssertEqual(out.waiting.count, max(0, out.newBadges.count - 2))
+        XCTAssertGreaterThanOrEqual(all, 3)
+    }
+
+    func testTotalMilestoneUnlocksItem() {
+        var g = GameState()
+        g.total = 24
+        g.earned["ilk"] = date(2026, 1, 1)
+        g.earned["kasif"] = date(2026, 1, 1)
+        g.lastRatingDay = GameRules.dayKey(date(2026, 5, 31))
+        g.streak = 4
+        g.longestStreak = 4
+        let out = g.record(event(4, "x", date(2026, 6, 1)))
+        XCTAssertTrue(out.extras.contains(.milestone(.total(count: 25, unlocked: "fayans"))))
+        XCTAssertTrue(g.owns(GameCatalog.item("fayans")!))
+        XCTAssertFalse(g.owns(GameCatalog.item("tema")!))
+    }
+
+    func testTimeBadges() {
+        var g = GameState()
+        _ = g.record(event(4, "a", date(2026, 6, 1, 22, 30)))
+        _ = g.record(event(4, "b", date(2026, 6, 2, 23, 0)))
+        let out = g.record(event(4, "c", date(2026, 6, 3, 22, 5)))
+        XCTAssertTrue(out.newBadges.contains("gece"))
+        let ny = g.record(event(4, "d", date(2026, 12, 31, 23, 30)))
+        XCTAssertTrue(ny.newBadges.contains("yilbasi"))
+    }
+
+    func testRainbowNeedsAllFiveScoresInOneDay() {
+        var g = GameState()
+        for (i, score) in [1, 2, 3, 4].enumerated() {
+            _ = g.record(event(score, "p\(i)", date(2026, 6, 1, 9 + i)))
+        }
+        XCTAssertFalse(g.has("gokkusagi"))
+        _ = g.record(event(5, "p9", date(2026, 6, 1, 18)))
+        XCTAssertTrue(g.has("gokkusagi"))
+    }
+
+    func testPendingReactionCollectsRatings() {
+        var g = GameState()
+        _ = g.record(event(1, "a", date(2026, 6, 1, 9)))
+        XCTAssertEqual(g.pendingReaction?.mood, .sad)
+        _ = g.record(event(4, "b", date(2026, 6, 1, 10)))
+        _ = g.record(event(5, "c", date(2026, 6, 1, 11)))
+        XCTAssertEqual(g.pendingReaction?.count, 3)
+        XCTAssertEqual(g.pendingReaction?.mood, .wow)
+    }
+
+    func testSupportTiers() {
+        var g = GameState()
+        XCTAssertNil(g.tier)
+        let small = GameCatalog.supportOptions[0]
+        let big = GameCatalog.supportOptions[2]
+        let first = g.recordSupport(small, at: date(2026, 6, 1), foundingPeriod: true)
+        XCTAssertEqual(first.tier, .bronz)
+        XCTAssertTrue(first.tierChanged)
+        XCTAssertEqual(Set(first.newBadges), ["dbronz", "dkurucu"])
+        XCTAssertEqual(g.look.items.back, "bronz")
+        XCTAssertFalse(g.owns(GameCatalog.item("gumus")!))
+        _ = g.recordSupport(big, at: date(2026, 6, 2), foundingPeriod: true)
+        let third = g.recordSupport(small, at: date(2026, 6, 3), foundingPeriod: true)
+        XCTAssertEqual(third.tier, .gumus)
+        XCTAssertTrue(g.has("dgumus"))
+        XCTAssertTrue(g.owns(GameCatalog.item("kalp")!))
+        XCTAssertFalse(g.owns(GameCatalog.item("altin")!))
+        for _ in 0..<4 { _ = g.recordSupport(big, at: date(2026, 6, 4), foundingPeriod: true) }
+        XCTAssertEqual(g.tier, .altin)
+        XCTAssertTrue(g.owns(GameCatalog.item("altin")!))
+    }
+
+    func testItemsLockedUntilEarnedAndShopStaysClosed() {
+        var g = GameState()
+        let hat = GameCatalog.item("safari")!
+        g.toggle(hat)
+        XCTAssertNil(g.look.items.head)
+        g.earned["kasif"] = Date()
+        g.toggle(hat)
+        XCTAssertEqual(g.look.items.head, "safari")
+        g.toggle(hat)
+        XCTAssertNil(g.look.items.head)
+        XCTAssertFalse(g.owns(GameCatalog.item("bere")!))
+    }
+
+    func testSceneHoldsFourItems() {
+        var g = GameState()
+        g.total = 200
+        for key in ["ilk", "gece", "yol", "engel"] { g.earned[key] = Date() }
+        for key in ["pati", "fayans", "gece", "tabela", "bar"] { g.toggle(GameCatalog.item(key)!) }
+        XCTAssertEqual(g.look.items.scene, ["fayans", "gece", "tabela", "bar"])
+    }
+
+    func testShowcaseAndTitle() {
+        var g = GameState()
+        for key in ["ilk", "kasif", "mufettis", "demir"] { g.earned[key] = Date() }
+        XCTAssertEqual(g.showcase.map(\.id).first, "demir")
+        XCTAssertEqual(g.titleDef?.id, "demir")
+        g.titleBadge = "kasif"
+        XCTAssertEqual(g.titleDef?.title, "Kâşif")
+        g.togglePin("kasif")
+        XCTAssertEqual(g.showcase.count, 3)
+        XCTAssertTrue(g.showcase.contains { $0.id == "kasif" })
+        g.togglePin("kasif")
+        XCTAssertFalse(g.showcase.contains { $0.id == "kasif" })
+    }
+
+    func testPatternsUnlock() {
+        var g = GameState()
+        XCTAssertTrue(g.patternUnlocked("tekir", for: .kedi))
+        XCTAssertFalse(g.patternUnlocked("smokin", for: .kedi))
+        g.total = 300
+        XCTAssertTrue(g.patternUnlocked("smokin", for: .kedi))
+    }
+
+    func testNicknameRules() {
+        XCTAssertEqual(Nickname.validate("ab"), .tooShort)
+        XCTAssertEqual(Nickname.validate(String(repeating: "a", count: 21)), .tooLong)
+        XCTAssertEqual(Nickname.validate("pati müfettiş"), .badCharacters)
+        XCTAssertEqual(Nickname.validate(".pati"), .badEdge)
+        XCTAssertEqual(Nickname.validate("Admin"), .reserved)
+        XCTAssertNil(Nickname.validate("PatiMüfettiş_34"))
+        XCTAssertEqual(Nickname.daysUntilChange(changes: 0, lastChange: nil, now: Date()), 0)
+        let now = date(2026, 6, 11)
+        XCTAssertEqual(Nickname.daysUntilChange(changes: 1, lastChange: date(2026, 6, 1), now: now), 20)
+        XCTAssertNil(Nickname.validate(Nickname.suggestion(for: .baykus, seed: 12345)))
+        XCTAssertTrue(MockData.takenNicknames.contains(Nickname.normalized("KumKralı")))
+    }
+
+    func testLeaderboardSortingAndOwnRow() {
+        let now = date(2026, 12, 14)
+        let me = GameState.demo(now: now).leaderboardEntry(city: MockData.city, now: now)
+        let week = Leaderboard.page(all: MockData.leaderboard, me: me, tab: .week, hiddenCrowd: 100)
+        XCTAssertEqual(week.top.first?.nickname, "KumKralı")
+        XCTAssertEqual(week.top.count, 6)
+        XCTAssertGreaterThan(week.myRank, 100)
+        XCTAssertTrue(week.me.isMe)
+
+        let city = Leaderboard.sorted(MockData.leaderboard, tab: .city, city: "İstanbul")
+        XCTAssertTrue(city.allSatisfy { $0.city == "İstanbul" })
+
+        let supporters = Leaderboard.sorted(MockData.leaderboard, tab: .supporters, city: "İstanbul")
+        XCTAssertEqual(supporters.map(\.nickname), ["KumKralı", "MermerKöpek", "SifonSultanı", "BuzPengu"])
+    }
+
+    func testCatalogIsConsistent() {
+        XCTAssertEqual(GameCatalog.badges.count, 46)
+        XCTAssertEqual(Set(GameCatalog.badges.map(\.id)).count, 46)
+        XCTAssertEqual(GameCatalog.items.count, 28)
+        for badge in GameCatalog.badges {
+            if let gift = badge.gift {
+                let source = GameCatalog.item(gift)?.source
+                if badge.category == .destek {
+                    XCTAssertEqual(source, SupportTier.allCases.first { $0.badgeKey == badge.id }.map { .supporter($0) })
+                } else {
+                    XCTAssertEqual(source, .badge(badge.id), "\(badge.id) hediyesi")
+                }
+            }
+        }
+        for entry in MockData.leaderboard {
+            XCTAssertNotNil(GameCatalog.badge(entry.titleBadge), entry.nickname)
+            XCTAssertTrue(entry.look.animal.colors.contains { $0.key == entry.look.color }, entry.nickname)
+            XCTAssertTrue(entry.look.animal.patterns.contains { $0.key == entry.look.pattern }, entry.nickname)
+        }
+    }
+
+    func testNextBadgePrefersTheClosest() {
+        let g = GameState.demo(now: date(2026, 12, 14))
+        XCTAssertEqual(g.nextBadge?.badge.id, "kasif")
+    }
+
+    func testStateSurvivesEncoding() throws {
+        var g = GameState.demo(now: date(2026, 12, 14))
+        _ = g.record(event(5, "p1", date(2026, 12, 14)))
+        let data = try JSONEncoder().encode(g)
+        XCTAssertEqual(try JSONDecoder().decode(GameState.self, from: data), g)
+    }
+
+    func testSVGPathParser() {
+        let segs = SVGPath.parse("M10 10h20v-5l5 5z")
+        XCTAssertEqual(segs, [.move(10, 10), .line(30, 10), .line(30, 5), .line(35, 10), .close])
+        let arc = SVGPath.parse("M0 0a10 10 0 0 1 20 0")
+        XCTAssertEqual(arc.first, .move(0, 0))
+        if case .cubic(_, _, _, _, let x, let y)? = arc.last {
+            XCTAssertEqual(x, 20, accuracy: 0.001)
+            XCTAssertEqual(y, 0, accuracy: 0.001)
+        } else {
+            XCTFail("yay kübik eğriye çevrilmeli")
+        }
+    }
+
+    func testEveryMomentDrawsAtEveryTime() {
+        let look = AvatarLook(animal: .penguen)
+        var moments: [Moment] = [.flush(score: 4), .drop(score: 3), .bubbles(score: 5),
+                                 .stamp(score: 1, placeName: "Çınar AVM"), .streak(days: 7),
+                                 .total(count: 50, giftName: "Temalı tuvalet"),
+                                 .supporterThanks(tier: .altin, look: look)]
+        moments += Rarity.allCases.compactMap { r in GameCatalog.badges.first { $0.rarity == r }.map { .badge($0) } }
+        for moment in moments {
+            for step in 2...10 {
+                let t = moment.duration * Double(step) / 10
+                for theme in [ArtTheme.light, .dark] {
+                    XCTAssertFalse(moment.frame(at: t, theme: theme).nodes.isEmpty, "\(moment.caption) t=\(t)")
+                }
+            }
+        }
+    }
+}

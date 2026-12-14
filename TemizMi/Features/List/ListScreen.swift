@@ -3,6 +3,8 @@ import SwiftUI
 struct ListScreen: View {
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var router: Router
+    @State private var refreshing = false
+    @State private var water: CGFloat = 0
 
     var body: some View {
         ScrollView {
@@ -11,6 +13,8 @@ struct ListScreen: View {
                     Text("Yakındakiler").font(.app(30, .extraBold)).accessibilityAddTraits(.isHeader)
                     Spacer()
                     IconButton(systemImage: "magnifyingglass", label: "Ara") { router.searchOpen = true }
+                    // Zincirin sarktığı yer; zincir üstte ayrı bir katmanda durur.
+                    Color.clear.frame(width: 44, height: 44)
                 }
                 .padding(.horizontal, 14)
 
@@ -56,6 +60,8 @@ struct ListScreen: View {
                         }
                     }
                     .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background { WaterFlow(level: water) }
                     .animation(.easeOut(duration: 0.25), value: rows.map(\.id))
                 }
             }
@@ -63,6 +69,27 @@ struct ListScreen: View {
             .padding(.bottom, 20)
         }
         .background(Theme.bg)
+        // Zincir kaydırmayla birlikte gitmez: ekranın üstünden sarkar.
+        .overlay(alignment: .topTrailing) {
+            ChainPull(isRefreshing: refreshing, onPull: pullChain)
+                .padding(.trailing, 12)
+        }
+    }
+
+    /// Zincir çekilince: su kartların arkasında yükselir, liste yenilenir, su çekilir.
+    private func pullChain() {
+        guard !refreshing else { return }
+        refreshing = true
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        withAnimation(.easeOut(duration: 0.7)) { water = 1 }
+        Task { @MainActor in
+            async let refresh: Void = store.chainRefresh()
+            try? await Task.sleep(for: .milliseconds(900))
+            await refresh
+            withAnimation(.easeIn(duration: 0.8)) { water = 0 }
+            refreshing = false
+            UIAccessibility.post(notification: .announcement, argument: "Liste yenilendi")
+        }
     }
 }
 

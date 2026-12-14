@@ -12,28 +12,49 @@ struct ProfileStack: View {
                     case .notifications: NotificationsScreen()
                     case .settings: SettingsScreen()
                     case .support: SupportScreen()
+                    case .badges: BadgesScreen()
+                    case .wardrobe: WardrobeScreen()
+                    case .leaderboard: LeaderboardScreen()
+                    case .fairPlay: FairPlayScreen()
                     }
                 }
         }
     }
 }
 
+/// Sade profil: avatar, takma ad ve unvan, seri ve toplam, vitrin, rekorlar.
 struct ProfileHome: View {
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var router: Router
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var mood: Mood = .happy
+    @State private var bubble: String?
+    @State private var bounce = false
+    @State private var nicknameOpen = false
+    @State private var reactionTask: Task<Void, Never>?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                header
-                impactCard
+                HStack {
+                    Text("Profil").font(.app(30, .extraBold)).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    IconButton(systemImage: "gearshape", label: "Ayarlar") { router.profilePath.append(.settings) }
+                }
+                hero
                 stats
-                supportCard
-                SectionTitle(text: "Rozetler").padding(.top, 4)
-                badges
-                SectionTitle(text: "Geçmişin").padding(.top, 4)
-                history
+                showcase
+                records
                 VStack(spacing: 0) {
+                    NavRow(title: "Gardırop", detail: "\(store.game.ownedItemCount) / \(GameCatalog.items.count) eşya") {
+                        router.profilePath.append(.wardrobe)
+                    }
+                    RowDivider()
+                    NavRow(title: "Liderlik tablosu", detail: "Bu hafta, tüm zamanlar, şehrim, destekçiler") {
+                        router.profilePath.append(.leaderboard)
+                    }
+                    RowDivider()
                     NavRow(title: "Bildirimler", action: { router.profilePath.append(.notifications) }) {
                         StatusPill(text: "2 yeni", kind: .ok)
                     }
@@ -41,54 +62,146 @@ struct ProfileHome: View {
                     NavRow(title: "Ayarlar") { router.profilePath.append(.settings) }
                 }
                 .groupedCard()
+                impactCard
+                supportCard
+                SectionTitle(text: "Geçmişin").padding(.top, 4)
+                history
             }
             .padding(.horizontal, 14)
             .padding(.top, 12)
             .padding(.bottom, 20)
         }
         .background(Theme.bg)
+        .onAppear { playPendingReaction() }
+        .onDisappear { reactionTask?.cancel() }
+        .sheet(isPresented: $nicknameOpen) {
+            NicknameSheet().presentationDetents([.medium, .large])
+        }
     }
 
-    private var header: some View {
-        HStack(spacing: 14) {
-            Text(Fmt.initials(MockData.userName))
-                .font(.app(22, .extraBold))
-                .foregroundStyle(Theme.primaryText)
-                .frame(width: 64, height: 64)
-                .background(Theme.surface2, in: Circle())
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(MockData.userName).font(.app(24, .extraBold)).accessibilityAddTraits(.isHeader)
-                Text("Hesapsız kullanıyorsun · bu telefonda saklanıyor")
-                    .font(.app(13))
-                    .foregroundStyle(Theme.muted)
+    // MARK: Avatar
+
+    private var hero: some View {
+        let game = store.game
+
+        return VStack(spacing: 10) {
+            Button(action: tapAvatar) {
+                AvatarSceneView(look: game.look, mood: mood)
+                    .frame(maxWidth: 230)
+                    .scaleEffect(bounce ? 1.05 : 1)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            IconButton(systemImage: "gearshape", label: "Ayarlar") { router.profilePath.append(.settings) }
+            .buttonStyle(.plain)
+            .overlay(alignment: .top) {
+                if let bubble {
+                    SpeechBubble(text: bubble)
+                        .offset(y: -16)
+                        .transition(.scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
+                }
+            }
+            .padding(.top, 14)
+            .accessibilityLabel("Avatarın: \(game.look.summary)")
+            .accessibilityHint("Dokununca tepki verir")
+
+            Button { nicknameOpen = true } label: {
+                HStack(spacing: 6) {
+                    Text(game.handle).font(.app(22, .extraBold)).foregroundStyle(Theme.ink)
+                    Image(systemName: "pencil").font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.muted)
+                }
+                .frame(minHeight: 44)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(game.hasNickname ? "Takma ad: \(game.nickname)" : "Takma ad seç")
+            .accessibilityHint("Değiştirmek için dokun")
+
+            HStack(spacing: 6) {
+                if let title = game.titleDef {
+                    HStack(spacing: 5) {
+                        Circle().fill(title.rarity.color.color).frame(width: 8, height: 8)
+                        Text(title.title).font(.app(13, .bold))
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 30)
+                    .background(Theme.surface2, in: Capsule())
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Unvan: \(title.title)")
+                }
+                if let tier = game.tier {
+                    HStack(spacing: 5) {
+                        Image(systemName: "heart.fill").font(.system(size: 11)).foregroundStyle(tier.colors.1.color)
+                        Text("\(tier.name) destekçi").font(.app(13, .bold))
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 30)
+                    .background(Theme.surface2, in: Capsule())
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .padding(.top, -6)
+
+            Text("Hesapsız kullanıyorsun · bu telefonda saklanıyor")
+                .font(.app(12))
+                .foregroundStyle(Theme.muted)
+
+            Button("Görünüşü düzenle") { router.profilePath.append(.wardrobe) }
+                .buttonStyle(.app(.secondary, compact: true, fullWidth: false))
+        }
+        .frame(maxWidth: .infinity)
+        .card(padding: 16)
+    }
+
+    /// A8: verilen puanın tepkisi, kullanıcı profilini açınca oynar.
+    private func playPendingReaction() {
+        guard router.profilePath.isEmpty, let reaction = store.takeReaction() else { return }
+        react(mood: reaction.mood, text: reaction.bubble, seconds: 4, delay: 0.45)
+    }
+
+    private func tapAvatar() {
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        store.avatarTapped()
+        react(mood: .wow, text: store.game.look.animal.sound, seconds: 1.5, delay: 0)
+    }
+
+    private func react(mood newMood: Mood, text: String, seconds: Double, delay: Double) {
+        reactionTask?.cancel()
+        reactionTask = Task { @MainActor in
+            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+            guard !Task.isCancelled else { return }
+            withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.55)) {
+                mood = newMood
+                bubble = text
+                bounce = !reduceMotion
+            }
+            UIAccessibility.post(notification: .announcement, argument: text)
+            try? await Task.sleep(for: .milliseconds(260))
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { bounce = false }
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.25)) {
+                mood = .happy
+                bubble = nil
+            }
         }
     }
 
-    private var impactCard: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Yorumların bugün \(MockData.guidedToday) kişiye yol gösterdi").font(.app(17, .bold))
-            Text("Toplamda \(MockData.guidedTotal) kişi senin puanlarına bakıp yolunu seçti.").font(.app(14))
-        }
-        .foregroundStyle(Theme.okInk)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(padding: 16, background: Theme.okBg, bordered: false)
-    }
+    // MARK: Sayılar
 
     private var stats: some View {
-        HStack(spacing: 8) {
-            stat("\(store.user.reviewCount)", "değerlendirme")
-            stat("\(store.user.reportCount)", "durum bildirimi")
-            stat("\(MockData.guidedTotal)", "kişiye yol gösterdin")
+        let game = store.game
+        return HStack(spacing: 8) {
+            stat("\(game.streak)", "günlük seri", drop: true)
+            stat(Fmt.grouped(game.total), "toplam puan")
+            stat("\(game.weekCount(now: Date()))", "bu hafta")
         }
     }
 
-    private func stat(_ value: String, _ label: String) -> some View {
+    private func stat(_ value: String, _ label: String, drop: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(value).font(.app(24, .extraBold)).monospacedDigit().contentTransition(.numericText())
+            HStack(spacing: 5) {
+                if drop {
+                    DropShape().fill(Theme.primaryText).frame(width: 14, height: 18).accessibilityHidden(true)
+                }
+                Text(value).font(.app(24, .extraBold)).monospacedDigit().contentTransition(.numericText())
+            }
             Text(label).font(.app(12)).foregroundStyle(Theme.muted)
         }
         .frame(maxWidth: .infinity, minHeight: 58, alignment: .topLeading)
@@ -96,18 +209,104 @@ struct ProfileHome: View {
         .accessibilityElement(children: .combine)
     }
 
+    // MARK: Vitrin
+
+    private var showcase: some View {
+        let game = store.game
+        let shown = game.showcase
+
+        return VStack(alignment: .leading, spacing: 10) {
+            SectionTitle(text: "Vitrin").padding(.top, 4)
+            if shown.isEmpty {
+                Text("İlk rozetin ilk puanınla gelir.")
+                    .font(.app(14))
+                    .foregroundStyle(Theme.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .card()
+            } else {
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(shown) { badge in
+                        VStack(spacing: 6) {
+                            MedalView(badge: badge, size: 60)
+                            Text(badge.name).font(.app(13, .bold)).lineLimit(2).minimumScaleFactor(0.85)
+                        }
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity, minHeight: 104, alignment: .top)
+                        .card(padding: 10)
+                    }
+                    ForEach(0..<max(0, 3 - shown.count), id: \.self) { _ in
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1.5, dash: [5, 5]))
+                            .frame(maxWidth: .infinity, minHeight: 126)
+                            .accessibilityHidden(true)
+                    }
+                }
+            }
+            NavRow(title: "Tüm rozetler", detail: "\(game.earned.count) / \(GameCatalog.badges.count) kazanıldı",
+                   action: { router.profilePath.append(.badges) }) {
+                if game.unseen.isEmpty {
+                    Chevron()
+                } else {
+                    StatusPill(text: "\(game.unseen.count) yeni", kind: .ok)
+                }
+            }
+            .groupedCard()
+        }
+    }
+
+    // MARK: Rekorlar
+
+    private var records: some View {
+        let game = store.game
+        let rows: [(String, String)] = [
+            ("En uzun seri", "\(game.longestStreak) gün"),
+            ("En çok puan verdiğin gün", "\(game.bestDayCount) puan"),
+            ("Durum bildirimi", "\(game.statusReports)"),
+            ("İlk puanını verdiğin yer", "\(game.firstRatings)"),
+        ]
+
+        return VStack(alignment: .leading, spacing: 10) {
+            SectionTitle(text: "Rekorların").padding(.top, 4)
+            VStack(spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                    if index > 0 { RowDivider() }
+                    HStack {
+                        Text(row.0).font(.app(15))
+                        Spacer()
+                        Text(row.1).font(.app(15, .bold)).monospacedDigit()
+                    }
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 46)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .groupedCard()
+        }
+    }
+
+    private var impactCard: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Yorumların bugün \(MockData.guidedToday) kişiye yol gösterdi").font(.app(17, .bold))
+            Text("Toplamda \(store.game.guided) kişi senin puanlarına bakıp yolunu seçti.").font(.app(14))
+        }
+        .foregroundStyle(Theme.okInk)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(padding: 16, background: Theme.okBg, bordered: false)
+    }
+
     private var supportCard: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "heart")
+        let tier = store.game.tier
+        return HStack(spacing: 12) {
+            Image(systemName: tier == nil ? "heart" : "heart.fill")
                 .font(.system(size: 19, weight: .bold))
                 .foregroundStyle(Theme.primaryText)
                 .frame(width: 44, height: 44)
                 .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(store.user.hasDonated ? "Destekçisin, teşekkürler" : "Temiz mi? gönüllü bir proje")
+                Text(tier.map { "\($0.name) destekçisin, teşekkürler" } ?? "Temiz mi? gönüllü bir proje")
                     .font(.app(15, .bold))
-                Text(store.user.hasDonated ? "Bağışın bu ayın masraflarına eklendi." : "Reklamsız kalması için destek olabilirsin.")
+                Text(tier == nil ? "Reklamsız kalması için destek olabilirsin." : "\(store.game.hearts) destek kalbin var.")
                     .font(.app(13))
                     .foregroundStyle(Theme.muted)
             }
@@ -116,28 +315,6 @@ struct ProfileHome: View {
                 .buttonStyle(.app(.primary, compact: true, fullWidth: false))
         }
         .card()
-    }
-
-    private var badges: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-            ForEach(store.user.badges) { badge in
-                VStack(spacing: 6) {
-                    Image(systemName: "medal")
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(badge.earned ? Theme.okInk : Theme.muted)
-                        .frame(width: 48, height: 48)
-                        .background(badge.earned ? Theme.okBg : Theme.surface2, in: Circle())
-                    Text(badge.title).font(.app(13, .bold))
-                    Text(badge.subtitle).font(.app(11)).foregroundStyle(Theme.muted)
-                }
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, minHeight: 104, alignment: .top)
-                .card(padding: 10)
-                .opacity(badge.earned ? 1 : 0.6)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(badge.title), \(badge.subtitle)")
-            }
-        }
     }
 
     private var history: some View {
@@ -157,6 +334,23 @@ struct ProfileHome: View {
             }
         }
         .groupedCard()
+    }
+}
+
+/// Avatarın konuşma balonu.
+struct SpeechBubble: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.app(14, .bold))
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(Theme.surface, in: Capsule())
+            .overlay(Capsule().strokeBorder(Theme.line))
+            .shadow(color: Theme.shadow, radius: 8, y: 3)
+            .accessibilityHidden(true)
     }
 }
 
@@ -184,7 +378,7 @@ struct NotificationsScreen: View {
              detail: "Sahil Parkı WC · “Kağıt bitti” bildirimini 2 kişi daha onayladı.",
              when: "Dün", kind: .warn) { $0.showPlaceOnMap("p2") },
         Item(id: 3, title: "Rozete 1 adım kaldı", detail: "Bir değerlendirme daha yaparsan Temizlik Kâşifi senin.",
-             when: "2 gün önce", kind: .ok) { $0.profilePath = [] },
+             when: "2 gün önce", kind: .ok) { $0.profilePath = [.badges] },
     ]
 
     var body: some View {

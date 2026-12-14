@@ -16,9 +16,10 @@ Arka uç bağlanana kadar uygulama örnek veriyle (`MockToiletService`) çalış
 
 Karşılama ve konum izni · "Nasıldı?" bildirim izni · Harita ve en yakın iyi tuvalet ·
 Filtreler · Liste · Arama · Tuvalet sayfası · Canlı durum bildir · Uygulama içi yol tarifi ·
-"Nasıldı?" bildirimi · 18 soruluk puanlama formu · Teşekkürler ve rozet · Profil, rozetler, geçmiş ·
-Bildirimler · Ayarlar · Destek ol ve bağış · hata ve boş durumlar (bağlantı yok, konum kapalı,
-uzaktasın, sonuç yok).
+"Nasıldı?" bildirimi · 18 soruluk puanlama formu · puan animasyonları ve teşekkür · Profil (avatar,
+takma ad, seri, vitrin, rekorlar) · Rozet kataloğu · Gardırop · Liderlik tablosu · Adil oyun kuralları ·
+Bildirimler · Ayarlar · Destek ol (uygulama içi satın alma) · hata ve boş durumlar (bağlantı yok,
+konum kapalı, uzaktasın, sonuç yok).
 
 ## Klasörler
 
@@ -26,8 +27,10 @@ uzaktasın, sonuç yok).
 TemizMi/
   App/           Giriş noktası, AppStore (veri ve kullanıcı durumu), Router (gezinme)
   Core/          Modeller, filtre/sıralama, puanlama formu kuralları, örnek veri (yalnızca Foundation)
-  Services/      ToiletService protokolü, MockToiletService, konum ve bildirim izinleri
-  DesignSystem/  Renkler, Figtree yazı tipi, ortak bileşenler
+    Art/         Avatar, rozet ve animasyon karelerinin çizimi (platformdan bağımsız düğüm listesi)
+    Game/        Oyun kuralları: seri, toplam, rozetler, eşyalar, takma ad, liderlik tablosu
+  Services/      ToiletService protokolü, MockToiletService, konum, bildirim izni, StoreKit satın alma
+  DesignSystem/  Renkler, Figtree yazı tipi, ortak bileşenler, DrawingView (Canvas), MomentPlayer
   Features/      Ekranlar
   Resources/     Assets, yazı tipleri
 Tests/           Core için birim testleri
@@ -46,7 +49,11 @@ Uygulama veriye yalnızca `Services/ToiletService.swift` içindeki protokol üze
 | `submitStatusReport(placeID:text:)` | 3 saat görünen canlı durum |
 | `submitReply(reviewID:text:)` | Yoruma yanıt |
 | `submitVote(targetID:value:)` | Yorum ya da yanıt oyu (1, -1, 0) |
-| `fetchSupportSummary()` / `submitDonation(amount:monthly:)` | Bağış ekranı |
+| `fetchSupportSummary()` | Destek ekranındaki aylık masraf özeti |
+| `fetchLeaderboard()` | Liderlik tablosundaki oyuncular |
+| `isNicknameAvailable(_:)` | Takma ad boşta mı (benzersizlik, küfür filtresi) |
+| `saveProfile(nickname:look:hiddenFromLeaderboard:)` | Takma ad, avatar, tabloda görünme tercihi |
+| `registerSupport(productID:transactionID:)` | Tamamlanan App Store satın alması |
 
 Yapılacaklar:
 
@@ -56,14 +63,60 @@ Yapılacaklar:
 3. Örnek veride metin olarak duran alanlar (`"12 dk önce"`, `"Açık · 22:00’ye kadar"` gibi) için
    sunucudan tarih/saat gelecekse `Core/Models.swift` içindeki alanları güncelle.
 
-Şu an örnek olan ve arka uç gerektiren diğer yerler: profil adı ve istatistikleri, bildirim listesi,
+Şu an örnek olan ve arka uç gerektiren diğer yerler: liderlik tablosu ve şehir, yol gösterilen kişi
+sayısı, bildirim listesi,
 "Nasıldı?" hatırlatmasının zamanlaması (şimdilik "Vardım" deyince uygulama içinde gösterilir),
 hesap oluşturma, ödeme, tuvalet ekleme, gönüllü başvurusu.
 
+## Oyunlaştırma
+
+Onaylanan "Oyunlaştırma planı"nın ön yüzü. Seviye ve XP yok; seri (su damlası) ve toplam puan var.
+
+- **Puan animasyonları (K1):** her gönderimde tek ana animasyon oynar. Puan 1–2 ise mühür (A7);
+  günün ilk puanı ya da her 10. puan ise sifon (A1); puan 3 ya da aynı gün 5. puandan sonrası ise damla (A2);
+  geri kalanında köpük (A4). Ardından en fazla iki ek an (yeni rozet, seri ya da toplam eşiği) oynar;
+  sığmayan rozetler profilde "yeni" olarak bekler. Efsanevi ve Mitik rozetler tam ekran açılır.
+- **Avatar (A8):** kedi, köpek, baykuş, penguen; renk, desen ve 7 eşya yuvası. Verilen puanın tepkisini
+  kullanıcı profilini açınca verir.
+- **Rozetler:** 10 kategoride 46 rozet, 5 nadirlik kademesi, her kademenin ayrı biçimi ve kurdelesi.
+- **Adil oyun:** yalnızca konumu doğrulanmış puan sayılır; aynı yere günde 1, dakikada en fazla 2 puan.
+- **Zincirle yenileme:** listede sağ üstteki zinciri çekince su kartların arkasında yükselir, liste yenilenir.
+- **Destekçi:** Bronz, Gümüş, Altın kademeler; teşekkür animasyonu "pırıl pırıl tuvalet".
+
+Kuralların hepsi `Core/Game/GameState.swift` içindedir ve bu telefonda (`UserDefaults`) tutulur.
+Arka uç geldiğinde seri, toplam ve rozetleri sunucu hesaplamalı; istemcideki hesap aynı kalıp
+anında geri bildirim için kullanılabilir. Şu an yalnızca sunucunun hesaplayabileceği rozetler
+(farklı şehir, AVM sayısı, "işe yaradı" oyu, dolunay, şehir sıralaması gibi) katalogda görünür ama verilmez.
+
+Çizimler (avatar, rozet, animasyon kareleri) `Core/Art` içinde düğüm listesi olarak üretilir,
+`DrawingView` bunları SwiftUI `Canvas` ile çizer. Aynı çizimler SVG olarak da dışarı verilebilir:
+
+```
+TEMIZMI_ART_DIR=/tmp/art swift test --filter ArtDump
+```
+
+### Uygulama içi satın alma
+
+Destek seçenekleri StoreKit 2 ile satılır (`Services/SupportPurchaser.swift`). App Store Connect'te
+şu ürünlerin açılması gerekir:
+
+| Ürün kimliği | Tür | Destek kalbi |
+| --- | --- | --- |
+| `app.temizmi.ios.destek.kucuk` | Tüketilebilir | 1 |
+| `app.temizmi.ios.destek.orta` | Tüketilebilir | 3 |
+| `app.temizmi.ios.destek.buyuk` | Tüketilebilir | 8 |
+| `app.temizmi.ios.destek.aylik` | Kendiliğinden yenilenen abonelik (aylık) | Her ay 3 |
+
+Ürünler tanımlı değilken ve `demoMode` açıkken satın alma ödeme almadan tamamlanmış sayılır;
+`demoMode = false` olduğunda bu kestirme kapanır. Simülatörde denemek için Xcode'da bir StoreKit
+Configuration dosyası ekleyip aynı kimlikleri tanımlamak yeterli. Fiyatlar App Store'dan gelir;
+gelene kadar `GameCatalog.supportOptions` içindeki örnek fiyatlar görünür. Kademe eşikleri
+(`GameState.tier`) ve kalp sayıları sunucu tarafında da doğrulanmalı.
+
 ## Testler
 
-Form kuralları (hangi soru kime görünür), filtreleme, sıralama, arama ve biçimlendirme `Core` içinde
-durur ve arayüzden bağımsız test edilir:
+Form kuralları (hangi soru kime görünür), filtreleme, sıralama, arama, biçimlendirme ve oyun kuralları
+(K1, seri, eşikler, adil oyun, rozetler, takma ad, liderlik tablosu) `Core` içinde durur ve arayüzden bağımsız test edilir:
 
 ```
 swift test

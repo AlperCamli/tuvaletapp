@@ -1,158 +1,257 @@
 import SwiftUI
 
-/// Destek ol: bağış tutarı seçimi ve bağış sonrası teşekkür.
+/// Destek ol: App Store uygulama içi satın almayla destek, kademeler ve teşekkür.
 struct SupportScreen: View {
     @EnvironmentObject private var store: AppStore
-    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var router: Router
+    @StateObject private var purchaser = SupportPurchaser()
 
-    private enum AmountChoice: Hashable {
-        case fixed(Int)
-        case other
-    }
-
-    @State private var choice: AmountChoice = .fixed(100)
-    @State private var otherText = ""
-    @State private var monthly = false
-    @FocusState private var otherFocused: Bool
-
-    private var amount: Int {
-        switch choice {
-        case .fixed(let value): return value
-        case .other: return SupportSummary.parseAmount(otherText)
-        }
-    }
+    @State private var selected = GameCatalog.supportOptions[1]
+    @State private var thanks: ThanksInfo?
 
     private let shareText = "Temiz mi? ile yakındaki tuvaletleri, az önce kullananların puanıyla görüyorum."
 
-    var body: some View {
-        ScrollView {
-            if store.user.hasDonated {
-                thanks.transition(.opacity)
-            } else {
-                form.transition(.opacity)
-            }
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .background(Theme.bg)
-        .animation(.easeInOut(duration: 0.3), value: store.user.hasDonated)
-        .navigationTitle("Destek ol")
-        .navigationBarTitleDisplayMode(.large)
+    private struct ThanksInfo: Identifiable {
+        let id = UUID()
+        let outcome: SupportOutcome
+        let option: SupportOption
     }
 
-    // MARK: Bağış formu
-
-    private var form: some View {
+    var body: some View {
         let summary = store.support
+        let game = store.game
 
-        return VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 10) {
-                Image(systemName: "heart")
-                    .font(.system(size: 24, weight: .bold))
-                    .foregroundStyle(Theme.onPrimary)
-                    .frame(width: 52, height: 52)
-                    .background(Theme.primary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .accessibilityHidden(true)
-                Text("Temiz mi? gönüllülerin projesi").font(.app(20, .extraBold))
-                Text("Uygulamayı boş zamanlarında çalışan gönüllüler yapıyor. Reklam yok, verini satmıyoruz. Sunucu ve harita masraflarını bağışlarla karşılıyoruz.")
-                    .font(.app(14))
-                    .foregroundStyle(Theme.muted)
-                goalProgress(summary, extra: 0, from: 0)
-                    .padding(.top, 4)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .card(padding: 18)
-
-            SectionTitle(text: "Ne kadar destek olmak istersin?").padding(.top, 6)
-            PillPicker(options: [(value: false, title: "Bir kez"), (value: true, title: "Her ay")], selection: $monthly)
-                .accessibilityLabel("Bağış sıklığı")
-
-            HStack(spacing: 8) {
-                ForEach([50, 100, 250], id: \.self) { value in
-                    amountButton("\(value) ₺", isOn: choice == .fixed(value)) { choice = .fixed(value) }
-                }
-                amountButton("Başka", isOn: choice == .other) {
-                    choice = .other
-                    otherFocused = true
-                }
-            }
-
-            if choice == .other {
-                TextField("Tutar, ₺", text: $otherText)
-                    .font(.app(16))
-                    .keyboardType(.numberPad)
-                    .focused($otherFocused)
-                    .padding(.horizontal, 14)
-                    .frame(height: 46)
-                    .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.line))
-                    .accessibilityLabel("Bağış tutarı, ₺")
-            }
-
-            Text(summary.impactText(amount: amount, monthly: monthly))
-                .font(.app(14))
-                .foregroundStyle(Theme.muted)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .contentTransition(.opacity)
-                .animation(.easeOut(duration: 0.3), value: amount)
-
-            Button {
-                otherFocused = false
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
-                store.donate(amount: amount, monthly: monthly)
-            } label: {
-                Label(summary.donateLabel(amount: amount, monthly: monthly), systemImage: "heart")
-            }
-            .buttonStyle(.appPrimary)
-            .disabled(amount <= 0)
-
-            Text(AppConfig.demoMode
-                 ? "Demo: ödeme alınmaz. Gerçekte güvenli ödeme sayfası açılır." + (monthly ? " Aylık desteği istediğin zaman iptal edebilirsin." : "")
-                 : (monthly ? "Aylık desteği istediğin zaman iptal edebilirsin." : "Ödeme güvenli ödeme sayfasında alınır."))
-                .font(.app(12))
-                .foregroundStyle(Theme.muted)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-
-            SectionTitle(text: "Bağışlar nereye gidiyor?").padding(.top, 6)
+        ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                ForEach(Array(summary.spending.enumerated()), id: \.element.id) { index, item in
-                    VStack(spacing: 6) {
-                        HStack {
-                            Text(item.title).font(.app(14))
-                            Spacer()
-                            Text("%\(item.percent)").font(.app(14, .bold))
-                        }
-                        ProgressBar(fraction: Double(item.percent) / 100,
-                                    tint: Theme.primaryText.opacity(1 - Double(index) * 0.25), height: 8)
-                    }
-                    .accessibilityElement(children: .combine)
+                VStack(alignment: .leading, spacing: 10) {
+                    Image(systemName: "heart")
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundStyle(Theme.onPrimary)
+                        .frame(width: 52, height: 52)
+                        .background(Theme.primary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .accessibilityHidden(true)
+                    Text("Temiz mi? gönüllülerin projesi").font(.app(20, .extraBold))
+                    Text("Uygulamayı boş zamanlarında çalışan gönüllüler yapıyor. Reklam yok, verini satmıyoruz. Sunucu ve harita masraflarını destekçiler karşılıyor.")
+                        .font(.app(14))
+                        .foregroundStyle(Theme.muted)
+                    goalProgress(summary, supporter: game.tier != nil)
+                        .padding(.top, 4)
                 }
-                Text("Harcamaları her ay burada paylaşıyoruz." + (AppConfig.demoMode ? " Rakamlar örnek." : ""))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .card(padding: 18)
+
+                tierStatus(game)
+
+                SectionTitle(text: "Nasıl destek olmak istersin?").padding(.top, 6)
+                VStack(spacing: 8) {
+                    ForEach(GameCatalog.supportOptions) { option in
+                        optionRow(option, isOn: selected == option)
+                    }
+                }
+
+                Button {
+                    buy()
+                } label: {
+                    Label(purchaser.isBusy ? "App Store bekleniyor…" : "\(purchaser.price(for: selected)) ile destek ol",
+                          systemImage: "heart")
+                }
+                .buttonStyle(.appPrimary)
+                .disabled(purchaser.isBusy)
+
+                Text("Ödeme App Store üzerinden, uygulama içi satın almayla alınır."
+                     + (selected.monthly ? " Aylık desteği istediğin zaman App Store aboneliklerinden iptal edebilirsin." : "")
+                     + (AppConfig.demoMode ? " Demo: ürünler App Store’da tanımlı değilse ödeme alınmaz." : ""))
                     .font(.app(12))
                     .foregroundStyle(Theme.muted)
-            }
-            .card()
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
 
-            SectionTitle(text: "Para dışında da destek olabilirsin").padding(.top, 6)
-            VStack(spacing: 0) {
-                ShareLink(item: shareText) {
-                    wayRow("Uygulamayı paylaş", "Bir arkadaşına gönder")
+                Button("Satın alımları geri yükle") { restore() }
+                    .buttonStyle(.appGhost)
+                    .disabled(purchaser.isBusy)
+
+                SectionTitle(text: "Destekçi kademeleri").padding(.top, 6)
+                VStack(spacing: 0) {
+                    ForEach(Array(SupportTier.allCases.enumerated()), id: \.element) { index, tier in
+                        if index > 0 { RowDivider() }
+                        tierRow(tier, reached: (game.tier.map { $0 >= tier }) ?? false)
+                    }
                 }
-                .buttonStyle(.plain)
-                RowDivider()
-                NavRow(title: "Eksik tuvalet ekle", detail: "Haritada olmayan bir yeri ekle") {
-                    store.showToast("Tuvalet ekleme yakında açılacak.")
+                .groupedCard()
+                Text("Destek olmak haritada, sıralamada ya da puanlarının görünürlüğünde avantaj vermez. Destekçiler tablosunda tutar hiçbir zaman görünmez.")
+                    .font(.app(12))
+                    .foregroundStyle(Theme.muted)
+
+                SectionTitle(text: "Destekler nereye gidiyor?").padding(.top, 6)
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(Array(summary.spending.enumerated()), id: \.element.id) { index, item in
+                        VStack(spacing: 6) {
+                            HStack {
+                                Text(item.title).font(.app(14))
+                                Spacer()
+                                Text("%\(item.percent)").font(.app(14, .bold))
+                            }
+                            ProgressBar(fraction: Double(item.percent) / 100,
+                                        tint: Theme.primaryText.opacity(1 - Double(index) * 0.25), height: 8)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    Text("Harcamaları her ay burada paylaşıyoruz." + (AppConfig.demoMode ? " Rakamlar örnek." : ""))
+                        .font(.app(12))
+                        .foregroundStyle(Theme.muted)
                 }
-                RowDivider()
-                NavRow(title: "Gönüllü ol", detail: "Tasarım, yazılım ya da saha kontrolü") {
-                    store.showToast("Gönüllü başvurusu yakında açılacak.")
+                .card()
+
+                SectionTitle(text: "Para dışında da destek olabilirsin").padding(.top, 6)
+                VStack(spacing: 0) {
+                    ShareLink(item: shareText) {
+                        wayRow("Uygulamayı paylaş", "Bir arkadaşına gönder")
+                    }
+                    .buttonStyle(.plain)
+                    RowDivider()
+                    NavRow(title: "Eksik tuvalet ekle", detail: "Haritada olmayan bir yeri ekle") {
+                        store.showToast("Tuvalet ekleme yakında açılacak.")
+                    }
+                    RowDivider()
+                    NavRow(title: "Gönüllü ol", detail: "Tasarım, yazılım ya da saha kontrolü") {
+                        store.showToast("Gönüllü başvurusu yakında açılacak.")
+                    }
                 }
+                .groupedCard()
             }
-            .groupedCard()
+            .padding(.horizontal, 14)
+            .padding(.bottom, 28)
+        }
+        .background(Theme.bg)
+        .navigationTitle("Destek ol")
+        .navigationBarTitleDisplayMode(.large)
+        .task { await purchaser.loadProducts() }
+        .fullScreenCover(item: $thanks) { info in
+            SupporterThanksView(outcome: info.outcome, option: info.option, shareText: shareText) {
+                thanks = nil
+                router.profilePath = []
+            }
+        }
+    }
+
+    // MARK: Satın alma
+
+    private func buy() {
+        let option = selected
+        Task { @MainActor in
+            switch await purchaser.purchase(option) {
+            case .success(let transactionID):
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                let outcome = store.completeSupport(option, transactionID: transactionID)
+                thanks = ThanksInfo(outcome: outcome, option: option)
+            case .pending:
+                store.showToast("Satın alma onay bekliyor. Onaylanınca desteğin eklenecek.")
+            case .failed(let message):
+                store.showToast(message)
+            case .cancelled:
+                break
+            }
+        }
+    }
+
+    private func restore() {
+        Task { @MainActor in
+            let ok = await purchaser.restore()
+            store.showToast(ok ? "App Store ile eşitlendi." : "Geri yükleme tamamlanamadı.")
+        }
+    }
+
+    // MARK: Parçalar
+
+    private func optionRow(_ option: SupportOption, isOn: Bool) -> some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.18)) { selected = option }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: isOn ? "largecircle.fill.circle" : "circle")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(isOn ? Theme.primaryText : Theme.muted)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(option.title).font(.app(16, .bold)).foregroundStyle(Theme.ink)
+                    Text(option.heartsText).font(.app(13)).foregroundStyle(Theme.muted)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(purchaser.price(for: option))
+                    .font(.app(15, .extraBold))
+                    .foregroundStyle(Theme.ink)
+                    .monospacedDigit()
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 60)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(isOn ? Theme.primary : Theme.line, lineWidth: isOn ? 2 : 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private func tierStatus(_ game: GameState) -> some View {
+        let next: SupportTier? = game.tier == nil ? .bronz : game.tier == .bronz ? .gumus : game.tier == .gumus ? .altin : nil
+        let need = next == .gumus ? 10 : 40
+
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: game.tier == nil ? "heart" : "heart.fill")
+                    .foregroundStyle((game.tier?.colors.1.color) ?? Theme.muted)
+                    .accessibilityHidden(true)
+                Text(game.tier.map { "\($0.name) destekçisin" } ?? "Henüz destekçi değilsin")
+                    .font(.app(16, .bold))
+                Spacer()
+                Text("\(game.hearts) kalp").font(.app(13, .bold)).foregroundStyle(Theme.muted).monospacedDigit()
+            }
+            if let next {
+                if next == .bronz {
+                    Text("İlk desteğinle Bronz Destekçi rozeti ve bronz pelerin gelir.")
+                        .font(.app(13))
+                        .foregroundStyle(Theme.muted)
+                } else {
+                    ProgressBar(fraction: Double(game.hearts) / Double(need), height: 8)
+                    Text("\(next.name) için: \(next.how). Şu an \(game.hearts) / \(need) kalp.")
+                        .font(.app(13))
+                        .foregroundStyle(Theme.muted)
+                }
+            } else {
+                Text("En üst kademedesin. Teşekkürler!")
+                    .font(.app(13))
+                    .foregroundStyle(Theme.muted)
+            }
+        }
+        .card()
+        .accessibilityElement(children: .combine)
+    }
+
+    private func tierRow(_ tier: SupportTier, reached: Bool) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Circle()
+                .fill(tier.colors.0.color)
+                .frame(width: 28, height: 28)
+                .overlay(Circle().strokeBorder(tier.colors.1.color, lineWidth: 2))
+                .overlay {
+                    if reached {
+                        Image(systemName: "checkmark").font(.system(size: 12, weight: .heavy))
+                            .foregroundStyle(Color(red: 0.11, green: 0.2, blue: 0.22))
+                    }
+                }
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(tier.name + (reached ? " · sende" : "")).font(.app(15, .bold))
+                Text(tier.how).font(.app(13)).foregroundStyle(Theme.muted)
+                Text(tier.rewards.joined(separator: " · ")).font(.app(12)).foregroundStyle(Theme.muted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 14)
-        .padding(.bottom, 28)
+        .padding(.vertical, 11)
+        .accessibilityElement(children: .combine)
     }
 
     private func wayRow(_ title: String, _ detail: String) -> some View {
@@ -170,67 +269,72 @@ struct SupportScreen: View {
         .contentShape(Rectangle())
     }
 
-    private func amountButton(_ title: String, isOn: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.app(15, .extraBold))
-                .foregroundStyle(isOn ? Theme.onPrimary : Theme.ink)
-                .frame(maxWidth: .infinity, minHeight: 52)
-                .background(isOn ? Theme.primary : Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(isOn ? Theme.primary : Theme.line))
-                .scaleEffect(isOn ? 1.03 : 1)
-        }
-        .buttonStyle(.plain)
-        .animation(.spring(response: 0.28, dampingFraction: 0.6), value: isOn)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
-    }
-
-    private func goalProgress(_ summary: SupportSummary, extra: Int, from: Double) -> some View {
+    private func goalProgress(_ summary: SupportSummary, supporter: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("Bu ayın masrafı")
                 Spacer()
-                Text(summary.goalText(adding: extra))
+                Text(summary.goalText())
             }
             .font(.app(13, .bold))
-            ProgressBar(fraction: summary.fraction(adding: extra), from: from)
-            Text(summary.backersText(donated: extra > 0)).font(.app(12)).foregroundStyle(Theme.muted)
+            ProgressBar(fraction: summary.fraction(), from: 0)
+            Text(summary.backersText(donated: supporter)).font(.app(12)).foregroundStyle(Theme.muted)
         }
         .accessibilityElement(children: .combine)
     }
+}
 
-    // MARK: Bağış sonrası
+/// Destekçi teşekkürü: pırıl pırıl tuvalet.
+struct SupporterThanksView: View {
+    let outcome: SupportOutcome
+    let option: SupportOption
+    let shareText: String
+    let onClose: () -> Void
 
-    private var thanks: some View {
-        let summary = store.support
-        let donated = store.user.donatedAmount
+    @EnvironmentObject private var store: AppStore
 
-        return VStack(spacing: 14) {
-            CelebrationIcon(systemImage: "heart", circleColor: Theme.primary, iconColor: Theme.onPrimary)
-                .padding(.top, 36)
-                .padding(.bottom, 6)
-            Text("Teşekkürler!")
-                .font(.app(32, .extraBold))
-                .riseIn(delay: 0.35)
-                .accessibilityAddTraits(.isHeader)
-            Text(summary.thanksText(amount: donated, monthly: store.user.donatedMonthly))
-                .font(.app(15))
-                .foregroundStyle(Theme.muted)
-                .multilineTextAlignment(.center)
-                .riseIn(delay: 0.45)
-            goalProgress(summary, extra: donated, from: summary.fraction())
-                .card()
-                .riseIn(delay: 0.55)
-            ShareLink(item: shareText) {
-                Text("Uygulamayı paylaş")
+    var body: some View {
+        VStack(spacing: 12) {
+            MomentPlayer(moment: .supporterThanks(tier: outcome.tier, look: store.game.look))
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .padding(.horizontal, 18)
+                .padding(.top, 8)
+                .frame(maxHeight: .infinity)
+
+            VStack(spacing: 6) {
+                Text(outcome.tierChanged ? "\(outcome.tier.name) destekçi oldun" : "Desteğin eklendi")
+                    .font(.app(22, .extraBold))
+                    .accessibilityAddTraits(.isHeader)
+                Text((option.monthly ? "Her ay " : "") + "+\(option.hearts) destek kalbi · toplam \(store.game.hearts)")
+                    .font(.app(14))
+                    .foregroundStyle(Theme.muted)
             }
-            .buttonStyle(.appPrimary)
-            .riseIn(delay: 0.65)
-            Button("Geri dön") { dismiss() }
-                .buttonStyle(.appGhost)
-                .riseIn(delay: 0.7)
+            .riseIn(delay: 1.6)
+
+            if !outcome.newBadges.isEmpty {
+                HStack(spacing: 14) {
+                    ForEach(outcome.newBadges.compactMap { GameCatalog.badge($0) }) { badge in
+                        VStack(spacing: 4) {
+                            MedalView(badge: badge, size: 52)
+                            Text(badge.name).font(.app(12, .bold))
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel("Yeni rozet: \(badge.name)")
+                    }
+                }
+                .riseIn(delay: 1.9)
+            }
+
+            VStack(spacing: 4) {
+                Button("Profilime dön", action: onClose)
+                    .buttonStyle(.appPrimary)
+                ShareLink(item: shareText) { Text("Uygulamayı paylaş") }
+                    .buttonStyle(.appGhost)
+            }
+            .padding(.horizontal, 18)
+            .padding(.bottom, 12)
+            .riseIn(delay: 2.2)
         }
-        .padding(.horizontal, 14)
-        .padding(.bottom, 28)
+        .background(Theme.bg.ignoresSafeArea())
     }
 }

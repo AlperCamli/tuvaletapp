@@ -10,14 +10,23 @@ struct RateFlowView: View {
     @State private var answers = RatingAnswers()
     @State private var step = 0
     @State private var forward = true
-    /// Gönderildikten sonra: yeni rozet kazanıldı mı?
-    @State private var sentEarnedBadge: Bool?
+    /// Gönderildikten sonra: oynayacak anlar ve kazanılanlar.
+    @State private var outcome: RatingOutcome?
+    @State private var sentScore = 0
+    @State private var playing = false
 
     var body: some View {
         Group {
-            if let earned = sentEarnedBadge {
-                ThanksView(place: place, earnedBadge: earned)
+            if let outcome {
+                if playing {
+                    MomentSequenceView(moments: moments(for: outcome)) {
+                        withAnimation(.easeInOut(duration: 0.3)) { playing = false }
+                    }
                     .transition(.opacity)
+                } else {
+                    ThanksView(place: place, outcome: outcome, score: sentScore)
+                        .transition(.opacity)
+                }
             } else {
                 switch store.proximity(to: place) {
                 case .verified(let meters):
@@ -34,7 +43,7 @@ struct RateFlowView: View {
             }
         }
         .background(Theme.bg.ignoresSafeArea())
-        .animation(.easeInOut(duration: 0.3), value: sentEarnedBadge)
+        .animation(.easeInOut(duration: 0.3), value: outcome != nil)
     }
 
     // MARK: Form
@@ -185,7 +194,15 @@ struct RateFlowView: View {
     private func send() {
         guard RatingForm.canSend(answers) else { return }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        sentEarnedBadge = store.submitRating(for: place, answers: answers)
+        sentScore = RatingForm.sanitized(answers).scores[.q3] ?? 0
+        let result = store.submitRating(for: place, answers: answers)
+        playing = true
+        outcome = result
+    }
+
+    /// K1: tek ana animasyon, ardından en fazla iki ek an.
+    private func moments(for outcome: RatingOutcome) -> [Moment] {
+        [Moment(main: outcome.main, score: sentScore, placeName: place.name)] + outcome.extras.map { Moment(extra: $0) }
     }
 
     // MARK: Puan verilemiyor
@@ -361,92 +378,127 @@ struct ScoreButton: View {
 
 struct ThanksView: View {
     let place: Place
-    let earnedBadge: Bool
+    let outcome: RatingOutcome
+    let score: Int
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var router: Router
+    @State private var reportOpen = false
 
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                CelebrationIcon(systemImage: "checkmark")
-                    .padding(.top, 40)
-                    .padding(.bottom, 6)
                 Text("Teşekkürler!")
                     .font(.app(38, .extraBold))
-                    .riseIn(delay: 0.35)
+                    .padding(.top, 44)
+                    .riseIn(delay: 0.05)
                     .accessibilityAddTraits(.isHeader)
                 Text("\(place.name) için puanın yayında. Bugün buraya bakan herkes ne bulacağını bilecek.")
                     .font(.app(15))
                     .foregroundStyle(Theme.muted)
                     .multilineTextAlignment(.center)
-                    .riseIn(delay: 0.45)
+                    .riseIn(delay: 0.12)
+
+                if let reason = outcome.notCountedReason {
+                    NoticeBar(text: reason).riseIn(delay: 0.18)
+                }
 
                 HStack(spacing: 10) {
-                    stat("\(place.viewsToday)", "kişi bugün bu tuvalete baktı")
-                    stat("\(store.user.reviewCount)", "değerlendirme yaptın")
+                    stat("\(store.game.streak)", "günlük seri", drop: true)
+                    stat(Fmt.grouped(store.game.total), "toplam puan")
+                    stat("\(place.viewsToday)", "kişi bugün baktı")
                 }
-                .riseIn(delay: 0.55)
+                .riseIn(delay: 0.22)
 
-                badgeCard.riseIn(delay: 0.65)
+                ForEach(outcome.newBadges, id: \.self) { key in
+                    if let badge = GameCatalog.badge(key) {
+                        badgeCard(badge, waiting: outcome.waiting.contains(key))
+                    }
+                }
+                .riseIn(delay: 0.3)
+
+                if outcome.newBadges.isEmpty, let next = store.game.nextBadge {
+                    nextCard(next.badge, have: next.have, need: next.need).riseIn(delay: 0.3)
+                }
+
+                if score <= 2 {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Şu an bir sorun mu var?").font(.app(15, .bold))
+                        Text("Kâğıt, sabun ya da su yoksa bildir. 3 saat boyunca herkes görür.")
+                            .font(.app(13))
+                            .foregroundStyle(Theme.muted)
+                        Button("Durum bildir") { reportOpen = true }
+                            .buttonStyle(.app(.secondary, compact: true, fullWidth: false))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .card(background: Theme.warnBg, bordered: false)
+                    .riseIn(delay: 0.36)
+                }
 
                 Button("Haritaya dön") { router.dismissAll(to: .map) }
                     .buttonStyle(.appPrimary)
-                    .riseIn(delay: 0.75)
-                Button("Rozetlerime bak") { router.dismissAll(to: .profile) }
+                    .riseIn(delay: 0.42)
+                Button("Profilime dön") { router.dismissAll(to: .profile) }
                     .buttonStyle(.appGhost)
-                    .riseIn(delay: 0.8)
+                    .riseIn(delay: 0.46)
             }
             .padding(.horizontal, 22)
             .padding(.bottom, 24)
         }
         .background(Theme.bg.ignoresSafeArea())
+        .sheet(isPresented: $reportOpen) {
+            ReportSheet(place: place)
+                .presentationDetents([.medium, .large])
+        }
     }
 
-    private func stat(_ value: String, _ label: String) -> some View {
+    private func stat(_ value: String, _ label: String, drop: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(value).font(.app(28, .extraBold)).foregroundStyle(Theme.primaryText)
-            Text(label).font(.app(13)).foregroundStyle(Theme.muted)
+            HStack(spacing: 5) {
+                if drop {
+                    DropShape().fill(Theme.primaryText).frame(width: 14, height: 18).accessibilityHidden(true)
+                }
+                Text(value).font(.app(24, .extraBold)).foregroundStyle(Theme.primaryText).monospacedDigit()
+            }
+            Text(label).font(.app(12)).foregroundStyle(Theme.muted)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(shadow: true)
+        .frame(maxWidth: .infinity, minHeight: 56, alignment: .topLeading)
+        .card(padding: 12, shadow: true)
         .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder
-    private var badgeCard: some View {
-        let progress = store.user.explorerProgress
-        if earnedBadge {
-            HStack(spacing: 14) {
-                Image(systemName: "medal")
-                    .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(Theme.onPrimary)
-                    .frame(width: 56, height: 56)
-                    .background(Theme.primary, in: Circle())
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Yeni rozet: Temizlik Kâşifi").font(.app(16, .bold))
-                    Text("10 değerlendirmeye ulaştın. Rozet artık profilinde.").font(.app(13))
+    private func badgeCard(_ badge: BadgeDef, waiting: Bool) -> some View {
+        HStack(spacing: 14) {
+            MedalView(badge: badge, size: 56)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Yeni rozet: \(badge.name)").font(.app(16, .bold))
+                Text(badge.rarity.name + " · " + badge.rarity.medalName).font(.app(13))
+                if let gift = badge.gift.flatMap({ GameCatalog.item($0) }) {
+                    Text("Hediye: \(gift.name)").font(.app(13))
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .foregroundStyle(Theme.okInk)
-            .card(background: Theme.okBg, bordered: false)
-        } else {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("Temizlik Kâşifi rozeti")
-                    Spacer()
-                    Text(progress >= 10 ? "Kazanıldı" : "\(progress) / 10")
+                if waiting {
+                    Text("Profilinde seni bekliyor.").font(.app(13))
                 }
-                .font(.app(14, .bold))
-                ProgressBar(fraction: Double(progress) / 10, from: Double(max(0, progress - 1)) / 10, height: 8)
-                Text(progress >= 10 ? "Bu rozet zaten profilinde."
-                     : progress == 9 ? "Bir değerlendirme daha yaparsan rozet senin."
-                     : "Rozete \(10 - progress) değerlendirme kaldı.")
-                    .font(.app(13))
-                    .foregroundStyle(Theme.muted)
             }
-            .card(shadow: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .foregroundStyle(Theme.okInk)
+        .card(background: Theme.okBg, bordered: false)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func nextCard(_ badge: BadgeDef, have: Int, need: Int) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Sıradaki rozet: \(badge.name)")
+                Spacer()
+                Text("\(min(have, need)) / \(need)").monospacedDigit()
+            }
+            .font(.app(14, .bold))
+            ProgressBar(fraction: Double(have) / Double(max(1, need)),
+                        from: Double(max(0, have - 1)) / Double(max(1, need)), height: 8)
+            Text(badge.condition).font(.app(13)).foregroundStyle(Theme.muted)
+        }
+        .card(shadow: true)
+        .accessibilityElement(children: .combine)
     }
 }

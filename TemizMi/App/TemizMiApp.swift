@@ -17,6 +17,12 @@ struct TemizMiApp: App {
             RootView()
                 .environmentObject(store)
                 .environmentObject(router)
+                .task {
+                    // Onay bekleyen ya da yenilenen destek satın almaları.
+                    await SupportPurchaser.listenForUpdates { option, transactionID in
+                        _ = store.completeSupport(option, transactionID: transactionID)
+                    }
+                }
         }
     }
 }

@@ -6,6 +6,7 @@ enum AppTab: Hashable {
 
 enum ProfileRoute: Hashable {
     case notifications, settings, support
+    case badges, wardrobe, leaderboard, fairPlay
 }
 
 struct PlaceRef: Identifiable, Hashable {

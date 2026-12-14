@@ -59,6 +59,10 @@ final class AppStore: ObservableObject {
     @Published private(set) var user: UserState {
         didSet { saveUser() }
     }
+    /// Seri, toplam puan, rozetler, avatar ve destekçi kademesi.
+    @Published private(set) var game: GameState {
+        didSet { saveGame() }
+    }
 
     // Ayarlar
     @Published var onboardingDone: Bool {
@@ -85,6 +89,7 @@ final class AppStore: ObservableObject {
     @Published private(set) var toast: String?
 
     private var toastTask: Task<Void, Never>?
+    private var profileSync: Task<Void, Never>?
     private var cancellables: Set<AnyCancellable> = []
     private let pathMonitor = NWPathMonitor()
 
@@ -95,6 +100,7 @@ final class AppStore: ObservableObject {
         static let notifyImpact = "notifyImpact"
         static let notifyBadges = "notifyBadges"
         static let user = "userState"
+        static let game = "gameState"
     }
 
     init(service: ToiletService, location: LocationManager, defaults: UserDefaults = .standard) {
@@ -111,6 +117,11 @@ final class AppStore: ObservableObject {
             user = saved
         } else {
             user = UserState()
+        }
+        if let data = defaults.data(forKey: Keys.game), let saved = try? JSONDecoder().decode(GameState.self, from: data) {
+            game = saved
+        } else {
+            game = Self.freshGame()
         }
 
         // Konum izni değişince bu store'u izleyen ekranlar da yenilensin.
@@ -255,22 +266,112 @@ final class AppStore: ObservableObject {
         myReports[place.id] = [status] + existing
         user.sentReports += 1
         showToast(offline ? "Bağlantı gelince gönderilecek." : "Bildirimin 3 saat boyunca görünecek.")
+        announce(game.recordStatusReport(text: text, at: Date()))
         Task { try? await service.submitStatusReport(placeID: place.id, text: text) }
     }
 
-    /// Puanlamayı kaydeder. Bu puanla yeni rozet kazanıldıysa `true` döner.
-    func submitRating(for place: Place, answers: RatingAnswers) -> Bool {
+    /// Puanlamayı kaydeder; oynayacak animasyonu ve kazanılanları döndürür.
+    func submitRating(for place: Place, answers: RatingAnswers) -> RatingOutcome {
         let clean = RatingForm.sanitized(answers)
-        let earned = user.recordRating(placeName: place.name, score: clean.scores[.q3] ?? 0)
+        let score = clean.scores[.q3] ?? 0
+        user.recordRating(placeName: place.name, score: score)
+        var verified = false
+        if case .verified = proximity(to: place) { verified = true }
+        let event = RatingEvent(score: score, placeID: place.id, placeName: place.name, date: Date(), verified: verified,
+                                firstForPlace: place.reviewCount == 0,
+                                accessible: place.isAccessible, babyCare: place.hasBabyCare)
+        let outcome = game.record(event)
         Task { try? await service.submitRating(placeID: place.id, answers: clean) }
-        return earned
+        return outcome
     }
 
-    func donate(amount: Int, monthly: Bool) {
-        guard amount > 0 else { return }
-        user.donatedAmount = amount
-        user.donatedMonthly = monthly
-        Task { try? await service.submitDonation(amount: amount, monthly: monthly) }
+    // MARK: Oyunlaştırma
+
+    private static func freshGame() -> GameState {
+        AppConfig.demoMode ? GameState.demo(now: Date()) : GameState()
+    }
+
+    /// Animasyonsuz kazanılan rozeti kısa bir bildirimle duyurur; rozet profilde “yeni” olarak bekler.
+    private func announce(_ badges: [String]) {
+        guard let key = badges.first, let badge = GameCatalog.badge(key) else { return }
+        showToast("Yeni rozet: \(badge.name). Profilinde seni bekliyor.")
+    }
+
+    /// Avatar, vitrin, unvan gibi yerel değişiklikler.
+    func updateGame(_ change: (inout GameState) -> Void) {
+        var next = game
+        change(&next)
+        guard next != game else { return }
+        let profileChanged = next.look != game.look || next.hiddenFromLeaderboard != game.hiddenFromLeaderboard
+        game = next
+        if profileChanged { syncProfile() }
+    }
+
+    private func syncProfile() {
+        profileSync?.cancel()
+        profileSync = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(800))
+            guard !Task.isCancelled, let self else { return }
+            let g = self.game
+            try? await self.service.saveProfile(nickname: g.nickname, look: g.look, hiddenFromLeaderboard: g.hiddenFromLeaderboard)
+        }
+    }
+
+    /// Zinciri çekerek yenileme.
+    func chainRefresh() async {
+        if offline {
+            showToast("Bağlantı yok. Liste yenilenemedi.")
+            return
+        }
+        await load(around: location.coordinate ?? anchor)
+        announce(game.recordChainRefresh(at: Date()))
+    }
+
+    func avatarTapped() {
+        announce(game.recordAvatarTap(at: Date()))
+    }
+
+    /// Profil açılınca avatarın vereceği tepkiyi alır ve temizler.
+    func takeReaction() -> PendingReaction? {
+        guard let reaction = game.pendingReaction else { return nil }
+        game.pendingReaction = nil
+        return reaction
+    }
+
+    var nicknameWaitDays: Int {
+        Nickname.daysUntilChange(changes: game.nicknameChanges, lastChange: game.nicknameChangedAt, now: Date())
+    }
+
+    /// Takma adı kaydeder. Sorun varsa döndürür.
+    func setNickname(_ name: String) async -> Nickname.Problem? {
+        if let problem = Nickname.validate(name) { return problem }
+        if name == game.nickname { return nil }
+        let free = (try? await service.isNicknameAvailable(name)) ?? false
+        guard free else { return .taken }
+        let hadOne = game.hasNickname
+        game.nickname = name
+        if hadOne {
+            game.nicknameChanges += 1
+            game.nicknameChangedAt = Date()
+        }
+        syncProfile()
+        return nil
+    }
+
+    /// App Store satın alması tamamlanınca çağrılır.
+    @discardableResult
+    func completeSupport(_ option: SupportOption, transactionID: String?) -> SupportOutcome {
+        let outcome = game.recordSupport(option, at: Date(), foundingPeriod: MockData.foundingPeriod)
+        // Bu rozetler teşekkür ekranında gösterilir.
+        for key in outcome.newBadges { game.markSeen(key) }
+        Task { try? await service.registerSupport(productID: option.id, transactionID: transactionID) }
+        return outcome
+    }
+
+    func leaderboard(_ tab: LeaderboardTab) async -> LeaderboardPage? {
+        guard !offline, let entries = try? await service.fetchLeaderboard() else { return nil }
+        let me = game.leaderboardEntry(city: MockData.city, now: Date())
+        return Leaderboard.page(all: entries, me: me, tab: tab, hiddenCrowd: MockData.hiddenCrowd(for: tab))
     }
 
     // MARK: Diğer
@@ -293,10 +394,17 @@ final class AppStore: ObservableObject {
         myReplies = [:]
         myReports = [:]
         user = UserState()
+        game = Self.freshGame()
         demoOffline = false
         demoLocationDenied = false
         demoTooFar = false
         onboardingDone = false
+    }
+
+    private func saveGame() {
+        if let data = try? JSONEncoder().encode(game) {
+            defaults.set(data, forKey: Keys.game)
+        }
     }
 
     private func saveUser() {
