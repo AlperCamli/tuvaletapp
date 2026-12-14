@@ -22,6 +22,17 @@ enum Fmt {
         return (amount < 0 ? "-" : "") + out + " ₺"
     }
 
+    /// Binlik ayraçlı sayı: 4210 → "4.210".
+    static func grouped(_ value: Int) -> String {
+        var digits = String(abs(value))
+        var out = ""
+        while digits.count > 3 {
+            out = "." + digits.suffix(3) + out
+            digits = String(digits.dropLast(3))
+        }
+        return (value < 0 ? "-" : "") + digits + out
+    }
+
     static func initials(_ name: String) -> String {
         String(name.prefix(2)).uppercased(with: Locale(identifier: "tr"))
     }

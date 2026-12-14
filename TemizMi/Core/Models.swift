@@ -89,50 +89,19 @@ struct HistoryItem: Identifiable, Hashable, Codable, Sendable {
     var when: String
 }
 
-struct Badge: Identifiable, Hashable, Sendable {
-    var id: String { title }
-    var title: String
-    var subtitle: String
-    var earned: Bool
-}
-
-/// Bu telefonda saklanan, hesapsız kullanıcı durumu.
+/// Bu telefonda saklanan, hesapsız kullanıcı durumu. Rozet, seri ve avatar `GameState` içindedir.
 struct UserState: Codable, Equatable, Sendable {
     var sentRatings = 0
     var sentReports = 0
     var history: [HistoryItem] = MockData.initialHistory
-    var explorerProgress = MockData.baseExplorerProgress
-    var donatedAmount = 0
-    var donatedMonthly = false
 
-    var hasDonated: Bool { donatedAmount > 0 }
     var reviewCount: Int { MockData.baseReviewCount + sentRatings }
     var reportCount: Int { MockData.baseReportCount + sentReports }
 
-    var badges: [Badge] {
-        let reporter = reportCount
-        return [
-            Badge(title: "İlk Adım", subtitle: "Kazanıldı", earned: true),
-            Badge(title: "Temizlik Kâşifi",
-                  subtitle: explorerProgress >= 10 ? "Kazanıldı" : "\(explorerProgress) / 10",
-                  earned: explorerProgress >= 10),
-            Badge(title: "Yol Gösteren", subtitle: "100+ kişi", earned: true),
-            Badge(title: "Haberci",
-                  subtitle: reporter >= 10 ? "Kazanıldı" : "\(reporter) / 10 durum",
-                  earned: reporter >= 10),
-            Badge(title: "Engelsiz Rehber", subtitle: "1 / 5 engelli WC", earned: false),
-            Badge(title: "Gece Kuşu", subtitle: "22:00 sonrası 0 / 3", earned: false),
-        ]
-    }
-
-    /// Yeni bir değerlendirmeyi işler. Rozet bu değerlendirmeyle kazanıldıysa `true` döner.
-    mutating func recordRating(placeName: String, score: Int) -> Bool {
-        let before = explorerProgress
+    mutating func recordRating(placeName: String, score: Int) {
         sentRatings += 1
-        explorerProgress = min(10, explorerProgress + 1)
         history.insert(
             HistoryItem(id: "h-\(sentRatings)-\(history.count)", placeName: placeName, score: score, when: "Az önce"),
             at: 0)
-        return explorerProgress >= 10 && before < 10
     }
 }

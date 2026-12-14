@@ -174,17 +174,6 @@ final class FormattingAndUserTests: XCTestCase {
         XCTAssertEqual(Fmt.initials("Alper"), "AL")
     }
 
-    func testTenthRatingEarnsBadgeOnce() {
-        var u = UserState()
-        XCTAssertEqual(u.reviewCount, 9)
-        XCTAssertTrue(u.recordRating(placeName: "Halk Kütüphanesi", score: 5))
-        XCTAssertEqual(u.reviewCount, 10)
-        XCTAssertEqual(u.history.first?.when, "Az önce")
-        XCTAssertFalse(u.recordRating(placeName: "Halk Kütüphanesi", score: 4))
-        XCTAssertEqual(u.explorerProgress, 10)
-        XCTAssertTrue(u.badges.first { $0.title == "Temizlik Kâşifi" }!.earned)
-    }
-
     func testSupportMath() {
         let s = MockData.support
         XCTAssertEqual(s.goalText(), "6.400 ₺ / 10.000 ₺")

@@ -1,0 +1,47 @@
+import XCTest
+@testable import TemizMiCore
+
+/// Çizimleri SVG olarak dışarı verir; görsel denetim için. TEMIZMI_ART_DIR tanımlıysa çalışır.
+final class ArtDump: XCTestCase {
+    func testDumpArt() throws {
+        guard let dir = ProcessInfo.processInfo.environment["TEMIZMI_ART_DIR"] else { return }
+        func write(_ name: String, _ d: Drawing) throws {
+            try d.svg().write(toFile: dir + "/" + name + ".svg", atomically: true, encoding: .utf8)
+        }
+        let looks: [AvatarLook] = [
+            AvatarLook(animal: .kedi, color: "siyah", pattern: "smokin", items: AvatarItems(head: "kasket", eyes: "yuvarlak", neck: nil, hand: "buyutec", back: nil, wc: "tema", scene: ["cerceve"])),
+            AvatarLook(animal: .kopek, color: "karamel", pattern: "goz", items: AvatarItems(head: "parti", eyes: nil, neck: "papyon", hand: nil, back: nil, wc: "klasik", scene: ["tabela", "pati"])),
+            AvatarLook(animal: .baykus, color: "kahve", pattern: "benekli", items: AvatarItems(head: nil, eyes: nil, neck: "atki", hand: "kahve", back: nil, wc: "tema", scene: ["gece"])),
+            AvatarLook(animal: .penguen, color: "lacivert", pattern: "kayalik", items: AvatarItems(head: nil, eyes: "gunes", neck: nil, hand: nil, back: "altinp", wc: "altin", scene: ["kalp", "fayans"])),
+            AvatarLook(animal: .kedi, color: "turuncu", pattern: "tekir", items: AvatarItems(head: "safari", eyes: nil, neck: "madalya", hand: "gazete", back: "bronz", wc: "klasik", scene: ["pati", "gece", "saksi", "bar"])),
+            AvatarLook(animal: .kopek, color: "beyaz", pattern: "benekli", items: AvatarItems(head: "tac", eyes: nil, neck: nil, hand: nil, back: "gumus", wc: "tema", scene: [])),
+            AvatarLook(animal: .baykus, color: "kar", pattern: "cizgili", items: AvatarItems(head: "bere", eyes: nil, neck: nil, hand: nil, back: nil, wc: "mermer", scene: [])),
+            AvatarLook(animal: .kedi, color: "beyaz", pattern: "alaca", items: AvatarItems(head: nil, eyes: nil, neck: nil, hand: nil, back: nil, wc: "altin", scene: [])),
+        ]
+        for (i, look) in looks.enumerated() {
+            try write("scene\(i)", AvatarArt.scene(look, mood: [.happy, .wow, .sad, .meh, .neutral][i % 5]))
+            try write("head\(i)", AvatarArt.head(look))
+        }
+        for r in Rarity.allCases {
+            let b = GameCatalog.badges.first { $0.rarity == r && $0.category != .gizli }!
+            try write("medal-\(r.rawValue)", MedalArt.medal(b))
+        }
+        try write("medal-secret", MedalArt.medal(GameCatalog.badge("zincir")!, secret: true))
+        for c in BadgeCategory.allCases {
+            try write("cat-\(c.rawValue)", MedalArt.medal(GameCatalog.badges.first { $0.category == c }!))
+        }
+        let moments: [(String, Moment)] = [
+            ("flush", .flush(score: 4)), ("drop", .drop(score: 3)), ("bubbles", .bubbles(score: 5)),
+            ("stamp", .stamp(score: 1, placeName: "Çınar AVM · Kat 2")),
+            ("badge-yaygin", .badge(GameCatalog.badge("kasif")!)), ("badge-epik", .badge(GameCatalog.badge("cilgin")!)),
+            ("badge-mitik", .badge(GameCatalog.badge("sampiyon")!)), ("badge-efsanevi", .badge(GameCatalog.badge("maraton")!)),
+            ("streak", .streak(days: 7)), ("total", .total(count: 50, giftName: "Temalı tuvalet")),
+            ("thanks", .supporterThanks(tier: .gumus, look: looks[1])),
+        ]
+        for (name, m) in moments {
+            for (i, f) in [0.25, 0.5, 0.75, 1.0].enumerated() {
+                try write("m-\(name)-\(i)", m.frame(at: m.duration * f, theme: name == "stamp" ? .dark : .light))
+            }
+        }
+    }
+}
