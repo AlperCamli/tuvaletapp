@@ -33,7 +33,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee build.log | grep -E "error:|warning: unre|BUILD (SUCCEEDED|FAILED)|^\*\*" || true
           # Derleme hatalarını iş özetinde görünür kıl.
-          grep -E "^/.*: error:" build.log | sort -u | while IFS= read -r line; do
+          { grep -E "^/.*: error:" build.log || true; } | sort -u | while IFS= read -r line; do
             file=$(echo "$line" | cut -d: -f1 | sed "s#^$PWD/##")
             ln=$(echo "$line" | cut -d: -f2)
             msg=$(echo "$line" | cut -d: -f5-)
