@@ -9,7 +9,7 @@ struct LeaderboardScreen: View {
     @State private var loading = true
     @State private var nicknameOpen = false
 
-    private var hidden: Binding<Bool> {
+    private var hiddenBinding: Binding<Bool> {
         Binding(get: { store.game.hiddenFromLeaderboard },
                 set: { value in store.updateGame { $0.hiddenFromLeaderboard = value } })
     }
@@ -56,7 +56,7 @@ struct LeaderboardScreen: View {
                 }
 
                 VStack(spacing: 0) {
-                    ToggleRow(title: "Tabloda görünme", detail: "Puanların sayılmaya devam eder, adın listelenmez.", isOn: hidden)
+                    ToggleRow(title: "Tabloda görünme", detail: "Puanların sayılmaya devam eder, adın listelenmez.", isOn: hiddenBinding)
                     RowDivider()
                     NavRow(title: "Adil oyun kuralları", detail: "Neler sayılır, neler sayılmaz") {
                         router.profilePath.append(.fairPlay)

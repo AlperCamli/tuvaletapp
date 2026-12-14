@@ -104,13 +104,13 @@ private struct BadgeCell: View {
     let isNew: Bool
     let action: () -> Void
 
-    private var hidden: Bool { badge.isSecret && !earned }
+    private var isHidden: Bool { badge.isSecret && !earned }
 
     var body: some View {
         Button(action: action) {
             VStack(spacing: 6) {
                 MedalView(badge: badge, earned: earned, size: 58)
-                Text(hidden ? "Gizli rozet" : badge.name)
+                Text(isHidden ? "Gizli rozet" : badge.name)
                     .font(.app(13, .bold))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(2)
@@ -135,7 +135,7 @@ private struct BadgeCell: View {
     }
 
     private var label: String {
-        if hidden { return "Gizli rozet, \(badge.rarity.name), kazanılmadı" }
+        if isHidden { return "Gizli rozet, \(badge.rarity.name), kazanılmadı" }
         return "\(badge.name), \(badge.rarity.name), " + (earned ? "kazanıldı" : "kazanılmadı") + (isNew ? ", yeni" : "")
     }
 }
@@ -179,7 +179,7 @@ struct BadgeDetailSheet: View {
             VStack(spacing: 12) {
                 MedalView(badge: badge, earned: earned, size: 132)
                     .padding(.top, 22)
-                Text(hidden ? "Gizli rozet" : badge.name)
+                Text(isHidden ? "Gizli rozet" : badge.name)
                     .font(.app(24, .extraBold))
                     .accessibilityAddTraits(.isHeader)
                 HStack(spacing: 6) {

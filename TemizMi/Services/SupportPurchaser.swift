@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import StoreKit
 
@@ -76,7 +77,7 @@ final class SupportPurchaser: ObservableObject {
 
     /// Uygulama dışında tamamlanan işlemler: onaydan çıkan satın almalar ve aylık yenilemeler.
     static func listenForUpdates(_ handler: @escaping @MainActor (SupportOption, String) -> Void) async {
-        for await update in Transaction.updates {
+        for await update in StoreKit.Transaction.updates {
             guard case .verified(let transaction) = update, transaction.revocationDate == nil,
                   let option = GameCatalog.supportOptions.first(where: { $0.id == transaction.productID }) else { continue }
             await transaction.finish()
