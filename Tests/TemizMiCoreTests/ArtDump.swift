@@ -40,6 +40,11 @@ final class ArtDump: XCTestCase {
         ]
         if ProcessInfo.processInfo.environment["TEMIZMI_ART_DENSE"] != nil {
             // Sık kareler: animasyonun akışını denetlemek için.
+            for (name, kind, look) in [("d-hop", AvatarReaction.hop, looks[1]), ("d-nod", .nod, looks[2]), ("d-shake", .shake, looks[4])] {
+                for i in 0..<10 {
+                    try write("\(name)-\(i)", AvatarArt.scene(look, mood: kind == .shake ? .sad : .happy, reaction: kind, time: kind.totalDuration * Double(i + 1) / 11))
+                }
+            }
             for (name, m) in moments {
                 for i in 0..<10 {
                     let t = m.duration * Double(i + 1) / 10
