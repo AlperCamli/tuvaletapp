@@ -355,4 +355,29 @@ final class GameTests: XCTestCase {
             }
         }
     }
+
+    // MARK: Prototip eğrileri
+
+    func testKeyframesEaseEachIntervalSeparately() {
+        let stops: [(Double, Double)] = [(0, 0), (0.5, 10), (1, 0)]
+        XCTAssertEqual(Ease.frames(0.5, stops), 10, accuracy: 0.001)
+        XCTAssertEqual(Ease.frames(0.25, stops, { $0 }), 5, accuracy: 0.001)
+        // ease eğrisi aralığın ortasında doğrusal değerin ilerisindedir.
+        XCTAssertGreaterThan(Ease.frames(0.25, stops), 5)
+        XCTAssertEqual(Ease.frames(2, stops), 0)
+    }
+
+    func testAvatarReactionFollowsScore() {
+        XCTAssertEqual(AvatarReaction(score: 5), .hop)
+        XCTAssertEqual(AvatarReaction(score: 4), .hop)
+        XCTAssertEqual(AvatarReaction(score: 3), .nod)
+        XCTAssertEqual(AvatarReaction(score: 1), .shake)
+        // Zıplamanın tepe noktası: 0,7 saniyenin yarısında 26 birim yukarıda.
+        let top = AvatarReaction.hop.transform(at: 0.35, anchorX: 100, anchorY: 136)
+        XCTAssertEqual(top.ty, -26 + 136 * (1 - 1.06), accuracy: 0.01)
+        XCTAssertEqual(AvatarReaction.hop.transform(at: 1, anchorX: 100, anchorY: 136), .identity)
+        XCTAssertNil(AvatarReaction.hop.drip(at: 0.5))
+        XCTAssertNotNil(AvatarReaction.shake.drip(at: 0.5))
+        XCTAssertNil(AvatarReaction.shake.drip(at: 1.4))
+    }
 }

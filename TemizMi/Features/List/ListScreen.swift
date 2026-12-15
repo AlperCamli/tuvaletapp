@@ -4,12 +4,11 @@ struct ListScreen: View {
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var router: Router
     @State private var refreshing = false
-    @State private var water: CGFloat = 0
     /// Listenin en üstünden aşağı çekilen mesafe.
     @State private var pull: CGFloat = 0
-    @State private var armed = false
-
-    private let pullThreshold: CGFloat = 84
+    /// Eşik aşıldıktan sonra ulaşılan en uzak nokta; parmağın bırakıldığını buradan anlarız.
+    @State private var peak: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ScrollView {
@@ -18,7 +17,7 @@ struct ListScreen: View {
                 GeometryReader { geo in
                     Color.clear.preference(key: PullOffsetKey.self, value: geo.frame(in: .named("liste")).minY)
                 }
-                .frame(height: refreshing ? 76 : 0)
+                .frame(height: refreshing ? ChainPull.refreshGap : 0)
 
                 HStack {
                     Text("Yakındakiler").font(.app(30, .extraBold)).accessibilityAddTraits(.isHeader)
@@ -78,18 +77,9 @@ struct ListScreen: View {
         }
         .coordinateSpace(name: "liste")
         .onPreferenceChange(PullOffsetKey.self) { offset in pullChanged(to: offset) }
-        .background {
-            ZStack {
-                Theme.bg
-                // Su, kartların arkasında yükselir.
-                WaterFlow(level: water, strength: 1)
-            }
-            .ignoresSafeArea(edges: .top)
-        }
-        // Kartların üstünden geçen ince su perdesi: yenilenme açıkça görünsün.
-        .overlay { WaterFlow(level: water, strength: 0.3) }
+        .background(Theme.bg)
         .overlay(alignment: .top) {
-            ChainPull(pull: pull, threshold: pullThreshold, armed: armed, isRefreshing: refreshing)
+            ChainPull(pull: pull, isRefreshing: refreshing)
         }
     }
 
@@ -102,29 +92,35 @@ struct ListScreen: View {
             return
         }
         if abs(distance - pull) > 0.5 { pull = distance }
-        if distance >= pullThreshold, !armed {
-            armed = true
-            UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
-        } else if armed, distance < pullThreshold * 0.7 {
+        if distance > ChainPull.threshold {
+            if peak == 0 { UIImpactFeedbackGenerator(style: .rigid).impactOccurred() }
+            peak = max(peak, distance)
+        } else if peak > 0 {
             // Eşiği aştıktan sonra geri dönüyor: parmak bırakıldı.
-            armed = false
+            peak = 0
+            pullChain()
+        }
+        if peak > 0, distance < peak - 12 {
+            peak = 0
             pullChain()
         }
     }
 
-    /// Zincir çekilince: su kartların arkasında yükselir, liste yenilenir, su çekilir.
+    /// Zincir bırakılınca: girdap döner, liste 64 pt aşağıda bekler, en az 0,9 sn sonra yerine döner.
     private func pullChain() {
         guard !refreshing else { return }
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { refreshing = true }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { pull = 0 }
-        withAnimation(.easeOut(duration: 0.8)) { water = 1 }
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
+            refreshing = true
+            pull = 0
+        }
         Task { @MainActor in
             async let refresh: Void = store.chainRefresh()
-            try? await Task.sleep(for: .milliseconds(1300))
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 600 : 900))
             await refresh
-            withAnimation(.easeIn(duration: 0.9)) { water = 0 }
-            withAnimation(.easeInOut(duration: 0.35)) { refreshing = false }
+            // Prototipteki geri dönüş: 0,35 sn, hafifçe taşarak.
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.62)) { refreshing = false }
+            if !store.offline { store.showToast("Az önce güncellendi") }
             UIAccessibility.post(notification: .announcement, argument: "Liste yenilendi")
         }
     }

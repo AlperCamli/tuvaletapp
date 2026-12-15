@@ -27,7 +27,8 @@ struct ProfileHome: View {
 
     @State private var mood: Mood = .happy
     @State private var bubble: String?
-    @State private var bounce = false
+    @State private var motion: AvatarReaction?
+    @State private var motionStart = Date()
     @State private var nicknameOpen = false
     @State private var reactionTask: Task<Void, Never>?
 
@@ -70,7 +71,10 @@ struct ProfileHome: View {
         }
         .background(Theme.bg)
         .onAppear { playPendingReaction() }
-        .onDisappear { reactionTask?.cancel() }
+        .onDisappear {
+            reactionTask?.cancel()
+            motion = nil
+        }
         .sheet(isPresented: $nicknameOpen) {
             NicknameSheet().presentationDetents([.medium, .large])
         }
@@ -83,16 +87,15 @@ struct ProfileHome: View {
 
         return VStack(spacing: 10) {
             Button(action: tapAvatar) {
-                AvatarSceneView(look: game.look, mood: mood)
+                AvatarSceneView(look: game.look, mood: mood, reaction: motion, reactionStart: motionStart)
                     .frame(maxWidth: 230)
-                    .scaleEffect(bounce ? 1.05 : 1)
             }
             .buttonStyle(.plain)
             .overlay(alignment: .top) {
                 if let bubble {
                     SpeechBubble(text: bubble)
                         .offset(y: -16)
-                        .transition(.scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
+                        .transition(.scale(scale: 0.2, anchor: .bottom).combined(with: .opacity))
                 }
             }
             .padding(.top, 14)
@@ -149,28 +152,31 @@ struct ProfileHome: View {
     /// A8: verilen puanın tepkisi, kullanıcı profilini açınca oynar.
     private func playPendingReaction() {
         guard router.profilePath.isEmpty, let reaction = store.takeReaction() else { return }
-        react(mood: reaction.mood, text: reaction.bubble, seconds: 4, delay: 0.45)
+        react(mood: reaction.mood, motion: reaction.motion, text: reaction.bubble, seconds: 4)
     }
 
     private func tapAvatar() {
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
         store.avatarTapped()
-        react(mood: .wow, text: store.game.look.animal.sound, seconds: 1.5, delay: 0)
+        react(mood: .wow, motion: .hop, text: store.game.look.animal.sound, seconds: 1.5)
     }
 
-    private func react(mood newMood: Mood, text: String, seconds: Double, delay: Double) {
+    /// Hayvan hemen hareket eder; konuşma balonu prototipteki gibi 0,45 sn sonra yükselir.
+    private func react(mood newMood: Mood, motion newMotion: AvatarReaction, text: String, seconds: Double) {
         reactionTask?.cancel()
         reactionTask = Task { @MainActor in
-            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+            mood = newMood
+            motionStart = Date()
+            motion = newMotion
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 450))
             guard !Task.isCancelled else { return }
-            withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.55)) {
-                mood = newMood
+            withAnimation(reduceMotion ? .easeOut(duration: 0.3) : .spring(response: 0.4, dampingFraction: 0.55)) {
                 bubble = text
-                bounce = !reduceMotion
             }
             UIAccessibility.post(notification: .announcement, argument: text)
-            try? await Task.sleep(for: .milliseconds(260))
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { bounce = false }
+            try? await Task.sleep(for: .seconds(max(0.1, newMotion.totalDuration - 0.45)))
+            guard !Task.isCancelled else { return }
+            motion = nil
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.25)) {

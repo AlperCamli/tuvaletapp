@@ -176,9 +176,23 @@ struct AvatarSceneView: View {
     let look: AvatarLook
     var mood: Mood = .happy
     var cornerRadius: CGFloat = 24
+    /// Oynayan tepki (A8) ve başladığı an. Azaltılmış harekette yalnızca yüz ifadesi değişir.
+    var reaction: AvatarReaction? = nil
+    var reactionStart: Date = .distantPast
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        DrawingView(drawing: AvatarArt.scene(look, mood: mood))
+        Group {
+            if let reaction, !reduceMotion {
+                TimelineView(.animation) { timeline in
+                    let t = timeline.date.timeIntervalSince(reactionStart)
+                    DrawingView(drawing: AvatarArt.scene(look, mood: mood, reaction: reaction, time: t))
+                }
+            } else {
+                DrawingView(drawing: AvatarArt.scene(look, mood: mood))
+            }
+        }
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(Theme.line))
     }

@@ -587,13 +587,24 @@ enum AvatarArt {
     // MARK: Sahne
 
     /// 200x200 avatar sahnesi: duvar, zemin, klozet ya da kum kabı, sahne eşyaları ve hayvan.
-    static func scene(_ look: AvatarLook, mood: Mood = .happy, binoculars: Bool = false) -> Drawing {
+    /// `reaction` verilirse hayvan `time` anındaki tepki karesiyle çizilir (A8).
+    static func scene(_ look: AvatarLook, mood: Mood = .happy, binoculars: Bool = false,
+                      reaction: AvatarReaction? = nil, time: Double = 0) -> Drawing {
         let s = Sketch()
-        drawScene(s, look, mood: mood, binoculars: binoculars)
+        drawScene(s, look, mood: mood, binoculars: binoculars, reaction: reaction, time: time)
         return Drawing(width: 200, height: 200, nodes: s.nodes, label: look.summary)
     }
 
-    static func drawScene(_ s: Sketch, _ look: AvatarLook, mood: Mood, binoculars: Bool = false) {
+    static func drawScene(_ s: Sketch, _ look: AvatarLook, mood: Mood, binoculars: Bool = false,
+                          reaction: AvatarReaction? = nil, time: Double = 0) {
+        // Tepki hayvanın tabanından uygulanır: zıplarken yere basar, sallanırken ayakları yerinde kalır.
+        func moved(_ g: Sketch, _ ax: Double, _ ay: Double, _ body: (Sketch) -> Void) {
+            if let reaction {
+                g.G(reaction.transform(at: time, anchorX: ax, anchorY: ay), body)
+            } else {
+                body(g)
+            }
+        }
         let a = look.animal
         let pl = palette(look)
         let it = look.items
@@ -665,15 +676,21 @@ enum AvatarArt {
             litter(s, house: house, wc) { g in
                 if house {
                     g.G(Affine.translate(100, 112).scaled(0.8).translated(-100, -112)) { inner in
-                        animal(inner, look, 100, 112, mood, feet: false, binoculars: binoculars)
+                        moved(inner, 100, 178) { animal($0, look, 100, 112, mood, feet: false, binoculars: binoculars) }
                     }
                 } else {
-                    animal(g, look, 100, 92, mood, feet: false, binoculars: binoculars)
+                    moved(g, 100, 158) { animal($0, look, 100, 92, mood, feet: false, binoculars: binoculars) }
                 }
             }
         } else {
             toilet(s, a, wc)
-            animal(s, look, 100, 62, mood, binoculars: binoculars)
+            moved(s, 100, 136) { animal($0, look, 100, 62, mood, binoculars: binoculars) }
+        }
+        if let drip = reaction?.drip(at: time) {
+            let top = a == .kedi ? (house ? 84.0 : 76.0) : 46.0
+            s.G(.translate(0, top - 46 + drip.dy), op: drip.opacity) {
+                $0.P("M126 46c-3 5-5 7-5 9a5 5 0 0 0 10 0c0-2-2-4-5-9z", "#8cc8d8", OL, sw: 1.5)
+            }
         }
         if wc == "tema" && a != .baykus {
             if a == .kedi { decor(s, .kedi) } else { s.G(.translate(-92, 0)) { decor($0, a) } }

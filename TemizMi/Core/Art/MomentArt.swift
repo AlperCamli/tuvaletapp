@@ -82,6 +82,22 @@ enum Ease {
         return last.1
     }
 
+    /// CSS @keyframes karşılığı: her aralık kendi içinde `ease` eğrisiyle ilerler.
+    static func frames(_ u: Double, _ stops: [(Double, Double)], _ ease: (Double) -> Double = Ease.ease) -> Double {
+        guard let first = stops.first, let last = stops.last else { return 0 }
+        if u <= first.0 { return first.1 }
+        if u >= last.0 { return last.1 }
+        for i in 1..<stops.count where u <= stops[i].0 {
+            let a = stops[i - 1], b = stops[i]
+            let f = (u - a.0) / max(0.0001, b.0 - a.0)
+            return a.1 + (b.1 - a.1) * ease(f)
+        }
+        return last.1
+    }
+
+    /// Hafifçe taşan giriş eğrisi: cubic-bezier(.3, 1.5, .6, 1).
+    static func pop(_ x: Double) -> Double { cubic(0.3, 1.5, 0.6, 1, x) }
+
     static func lerp(_ a: Double, _ b: Double, _ u: Double) -> Double { a + (b - a) * u }
 }
 
@@ -176,15 +192,29 @@ enum MomentArt {
         s.P("M\(x - 9 * k) \(y)l\(6 * k) \(6 * k) \(12 * k)-\(13 * k)", nil, c, sw: 4 * k)
     }
 
+    /// Onay işaretinin `frac` kadarı: çizgi baştan sona çizilir.
+    private static func checkDrawn(_ s: Sketch, _ x: Double, _ y: Double, _ k: Double, _ c: RGBA, _ frac: Double) {
+        if frac <= 0 { return }
+        if frac >= 1 { check(s, x, y, k, c); return }
+        let a = 6 * k * 2.0.squareRoot(), b = (12 * k * 12 * k + 13 * k * 13 * k).squareRoot()
+        let len = frac * (a + b)
+        if len <= a {
+            let f = len / a
+            s.P("M\(x - 9 * k) \(y)l\(6 * k * f) \(6 * k * f)", nil, c, sw: 4 * k)
+        } else {
+            let f = (len - a) / b
+            s.P("M\(x - 9 * k) \(y)l\(6 * k) \(6 * k) \(12 * k * f) \(-13 * k * f)", nil, c, sw: 4 * k)
+        }
+    }
+
     /// Aşağıdan gelip hafifçe taşarak yerine oturan giriş.
     private static func popIn(_ s: Sketch, _ t: Double, _ delay: Double, _ dur: Double, _ ox: Double, _ oy: Double,
                               _ body: (Sketch) -> Void) {
         let u = Ease.p(t, delay, dur)
         if u <= 0 { return }
-        let e = Ease.out(u)
-        let scale = Ease.keys(e, [(0, 0.2), (0.7, 1.12), (1, 1)])
-        let dy = Ease.keys(e, [(0, 14), (0.7, -3), (1, 0)])
-        let op = Ease.keys(e, [(0, 0), (0.7, 1), (1, 1)])
+        let scale = Ease.frames(u, [(0, 0.2), (0.7, 1.12), (1, 1)], Ease.pop)
+        let dy = Ease.frames(u, [(0, 14), (0.7, -3), (1, 0)], Ease.pop)
+        let op = min(1, Ease.frames(u, [(0, 0), (0.7, 1), (1, 1)], Ease.pop))
         s.G(Affine.translate(0, dy).then(.scale(scale, scale, ox, oy)), op: op, body)
     }
 
@@ -196,11 +226,11 @@ enum MomentArt {
 
     /// Dönerek büyüyüp sönen parıltı.
     private static func twinkle(_ s: Sketch, _ t: Double, _ delay: Double, _ x: Double, _ y: Double, _ r: Double, _ c: RGBA) {
-        let u = Ease.ease(Ease.p(t, delay, 0.7))
+        let u = Ease.p(t, delay, 0.7)
         if u <= 0 { return }
-        let scale = Ease.keys(u, [(0, 0.2), (0.5, 1.2), (1, 0.8)])
-        let m = Affine.translate(x, y).rotated(90 * u).scaled(scale)
-        s.G(m, op: Ease.keys(u, [(0, 0), (0.5, 1), (1, 1)])) { $0.add(MedalArt.star4(0, 0, r), c, nil, sw: 0, op: 1) }
+        let scale = Ease.frames(u, [(0, 0.2), (0.5, 1.2), (1, 0.8)])
+        let m = Affine.translate(x, y).rotated(Ease.frames(u, [(0, 0), (0.5, 45), (1, 90)])).scaled(scale)
+        s.G(m, op: Ease.frames(u, [(0, 0), (0.5, 1), (1, 1)])) { $0.add(MedalArt.star4(0, 0, r), c, nil, sw: 0, op: 1) }
     }
 
     // MARK: A1 Sifon
@@ -209,19 +239,20 @@ enum MomentArt {
         let sc = ScoreStyle.of(score)
         s.R(76, 26, 88, 52, 10, th.cer, OL)
         s.R(70, 20, 100, 12, 5, th.cer, OL)
-        let h = Ease.ease(Ease.p(t, 0, 0.5))
-        s.G(.rotate(Ease.keys(h, [(0, 0), (0.25, 32), (0.7, 32), (1, 0)]), 80, 43.5)) { $0.R(80, 40, 26, 7, 3.5, "#cfdcdc", OL) }
+        let h = Ease.p(t, 0, 0.5)
+        s.G(.rotate(Ease.frames(h, [(0, 0), (0.25, 32), (0.7, 32), (1, 0)]), 80, 43.5)) { $0.R(80, 40, 26, 7, 3.5, "#cfdcdc", OL) }
         s.P("M58 122Q58 160 92 166L97 190H143L148 166Q182 160 182 122Z", th.cer, OL)
         s.E(120, 122, 64, 22, th.cer, OL)
-        let w = Ease.ease(Ease.p(t, 0.15, 1.3))
-        let wx = Ease.keys(w, [(0, 1), (0.45, 0.72), (0.7, 0.72), (1, 1)])
-        let wy = Ease.keys(w, [(0, 1), (0.45, 0.55), (0.7, 0.55), (1, 1)])
+        let w = Ease.p(t, 0.15, 1.3)
+        let wx = Ease.frames(w, [(0, 1), (0.45, 0.72), (0.7, 0.72), (1, 1)])
+        let wy = Ease.frames(w, [(0, 1), (0.45, 0.55), (0.7, 0.55), (1, 1)])
         s.G(.scale(wx, wy, 120, 122)) { $0.E(120, 122, 48, 14, th.water) }
-        let sw = Ease.inOut(Ease.p(t, 0.15, 1.1))
-        if sw > 0 && sw < 1 {
+        let swRaw = Ease.p(t, 0.15, 1.1)
+        let sw = Ease.inOut(swRaw)
+        if swRaw > 0 && swRaw < 1 {
             s.G(clip: Geo.ellipse(120, 122, 48, 14)) { g in
                 let m = Affine.translate(120, 122).rotated(-900 * sw).scaled(Ease.lerp(1, 0.25, sw)).translated(-120, -122)
-                g.G(m, op: Ease.keys(sw, [(0, 0), (0.15, 0.95), (0.8, 0.8), (1, 0)])) {
+                g.G(m, op: Ease.frames(swRaw, [(0, 0), (0.15, 0.95), (0.8, 0.8), (1, 0)], Ease.inOut)) {
                     $0.P("M120 122m-40 0a40 12 0 1 1 80 0a30 9 0 1 1-60 0a20 6 0 1 1 40 0a10 3 0 1 1-20 0", nil, sc.fill, sw: 5)
                 }
             }
@@ -249,12 +280,13 @@ enum MomentArt {
     static func drop(_ s: Sketch, _ t: Double, _ score: Int, _ th: ArtTheme) {
         let sc = ScoreStyle.of(score)
         s.E(120, 150, 90, 18, th.water)
-        let d = Ease.cubic(0.55, 0, 1, 0.45, Ease.p(t, 0, 0.55))
+        let d = Ease.p(t, 0, 0.55)
         if d < 1 {
-            let ty = Ease.keys(d, [(0, 0), (0.88, 98), (1, 104)])
-            let sx = Ease.keys(d, [(0, 1), (0.88, 0.9), (1, 1.8)])
-            let sy = Ease.keys(d, [(0, 1), (0.88, 1.15), (1, 0.2)])
-            s.G(Affine.translate(0, ty).then(.scale(sx, sy, 120, 43)), op: Ease.keys(d, [(0, 1), (0.88, 1), (1, 0)])) {
+            let fall: (Double) -> Double = { Ease.cubic(0.55, 0, 1, 0.45, $0) }
+            let ty = Ease.frames(d, [(0, 0), (0.88, 98), (1, 104)], fall)
+            let sx = Ease.frames(d, [(0, 1), (0.88, 0.9), (1, 1.8)], fall)
+            let sy = Ease.frames(d, [(0, 1), (0.88, 1.15), (1, 0.2)], fall)
+            s.G(Affine.translate(0, ty).then(.scale(sx, sy, 120, 43)), op: Ease.frames(d, [(0, 1), (0.88, 1), (1, 0)], fall)) {
                 $0.P("M120 22c-9 14-14 21-14 28a14 14 0 0 0 28 0c0-7-5-14-14-28z", th.waterDeep, OL)
             }
         }
@@ -266,8 +298,7 @@ enum MomentArt {
             }
         }
         popIn(s, t, 0.75, 0.45, 120, 96) { $0.C(120, 96, 28, sc.fill, OL) }
-        let ck = Ease.p(t, 1.05, 0.35)
-        if ck > 0 { s.G(.scale(0.6 + 0.4 * ck, 0.6 + 0.4 * ck, 121, 97), op: ck) { check($0, 121, 97, 1.2, sc.ink) } }
+        checkDrawn(s, 121, 97, 1.2, sc.ink, Ease.ease(Ease.p(t, 1.05, 0.35)))
         fadeIn(s, t, 1.1) { $0.T("Kaydedildi", 120, 186, 15, 700, th.ink) }
     }
 
@@ -280,26 +311,25 @@ enum MomentArt {
         if score >= 5 { list += [(-54, 0.26), (10, 0.3), (42, 0.02), (-90, 0.16)] }
         let spark: RGBA = score >= 5 ? "#f6c937" : th.tealMid
         for (dx, delay) in list {
-            let u = Ease.out(Ease.p(t, delay, 1))
+            let u = Ease.p(t, delay, 1)
             if u > 0 && u < 1 {
-                let x = Ease.keys(u, [(0, 0), (0.35, dx * 0.4 + 5), (0.65, dx * 0.8 - 5), (0.9, dx), (1, dx)])
-                let y = Ease.keys(u, [(0, 0), (0.35, -50), (0.65, -100), (0.9, -128), (1, -132)])
-                let k = Ease.keys(u, [(0, 0.3), (0.35, 0.9), (0.65, 1), (0.9, 1.05), (1, 1.5)])
+                let x = Ease.frames(u, [(0, 0), (0.35, dx * 0.4 + 5), (0.65, dx * 0.8 - 5), (0.9, dx), (1, dx)], Ease.out)
+                let y = Ease.frames(u, [(0, 0), (0.35, -50), (0.65, -100), (0.9, -128), (1, -132)], Ease.out)
+                let k = Ease.frames(u, [(0, 0.3), (0.35, 0.9), (0.65, 1), (0.9, 1.05), (1, 1.5)], Ease.out)
                 let radius = 9 + abs(dx).truncatingRemainder(dividingBy: 5)
-                s.G(Affine.translate(120 + x, 166 + y).scaled(k), op: Ease.keys(u, [(0, 0), (0.15, 1), (0.9, 1), (1, 0)])) { g in
+                s.G(Affine.translate(120 + x, 166 + y).scaled(k), op: Ease.frames(u, [(0, 0), (0.15, 1), (0.9, 1), (1, 0)], Ease.out)) { g in
                     g.C(0, 0, radius, "#ffffff8c", th.tealMid)
                     g.C(-4, -4, 2.5, .white)
                 }
             }
-            let p = Ease.out(Ease.p(t, delay + 0.85, 0.45))
+            let p = Ease.p(t, delay + 0.85, 0.45)
             if p > 0 && p < 1 {
-                s.G(Affine.translate(120 + dx, 34).scaled(Ease.lerp(0.3, 1.3, p)), op: Ease.keys(p, [(0, 0), (0.5, 1), (1, 0)])) {
+                s.G(Affine.translate(120 + dx, 34).scaled(Ease.lerp(0.3, 1.3, Ease.out(p))), op: Ease.frames(p, [(0, 0), (0.5, 1), (1, 0)], Ease.out)) {
                     $0.P("M0 -8v-8M0 8v8M-8 0h-8M8 0h8", nil, spark, sw: 2.5)
                 }
             }
         }
-        let chip = Ease.ease(Ease.p(t, 0, 0.5))
-        let ck = Ease.keys(chip, [(0, 1), (0.5, 0.9), (1, 1)])
+        let ck = Ease.frames(Ease.p(t, 0, 0.5), [(0, 1), (0.5, 0.9), (1, 1)])
         s.G(.scale(ck, ck, 120, 175)) { g in
             g.R(90, 160, 60, 30, 12, sc.fill, OL)
             g.T("\(score) / 5", 120, 181, 16, 800, sc.ink)
@@ -317,9 +347,9 @@ enum MomentArt {
     static func stamp(_ s: Sketch, _ t: Double, _ score: Int, _ placeName: String, _ th: ArtTheme) {
         let sc = ScoreStyle.of(score)
         let ink: RGBA = th == .dark ? sc.fill : sc.deep
-        let shake = Ease.ease(Ease.p(t, 0.42, 0.35))
-        let dx = Ease.keys(shake, [(0, 0), (0.3, 2), (0.6, -2), (1, 0)])
-        let dy = Ease.keys(shake, [(0, 0), (0.3, 3), (0.6, 1), (1, 0)])
+        let shake = Ease.p(t, 0.42, 0.35)
+        let dx = Ease.frames(shake, [(0, 0), (0.3, 2), (0.6, -2), (1, 0)])
+        let dy = Ease.frames(shake, [(0, 0), (0.3, 3), (0.6, 1), (1, 0)])
         s.G(.translate(dx, dy)) { g in
             g.R(40, 24, 160, 156, 14, th.surf, OL)
             let name = placeName.count > 20 ? String(placeName.prefix(19)) + "…" : placeName
@@ -450,12 +480,13 @@ enum MomentArt {
 
         let sizes: [Rarity: Double] = [.yaygin: 96, .nadir: 102, .epik: 106, .efsanevi: 110, .mitik: 116]
         let size = sizes[r] ?? 100
-        let u = Ease.cubic(0.3, 1.4, 0.6, 1, Ease.p(t, 0, 0.65))
+        let u = Ease.p(t, 0, 0.65)
         if u > 0 {
-            let k = size / 64 * Ease.keys(min(1, u), [(0, 0.2), (0.6, 1.12), (1, 1)]) * (u > 1 ? u : 1)
-            let rot = Ease.keys(min(1, u), [(0, -40), (0.6, 6), (1, 0)])
+            let spring: (Double) -> Double = { Ease.cubic(0.3, 1.4, 0.6, 1, $0) }
+            let k = size / 64 * Ease.frames(u, [(0, 0.2), (0.6, 1.12), (1, 1)], spring)
+            let rot = Ease.frames(u, [(0, -40), (0.6, 6), (1, 0)], spring)
             let m = Affine.translate(cx, cy).rotated(rot).scaled(k).translated(-32, -32)
-            s.G(m, op: min(1, u * 2.5)) { MedalArt.draw($0, rarity: r, category: b.category) }
+            s.G(m, op: min(1, Ease.frames(u, [(0, 0), (0.6, 1), (1, 1)], spring))) { MedalArt.draw($0, rarity: r, category: b.category) }
         }
         fadeIn(s, t, 0.6) { $0.T("Yeni rozet: \(b.name)", 120, 160, 15, 800, th.ink) }
         fadeIn(s, t, 0.8) { $0.T("\(r.name) · \(r.medalName)", 120, 182, 12.5, 700, th.mut) }
@@ -473,8 +504,7 @@ enum MomentArt {
     static func counter(_ s: Sketch, _ t: Double, streak: Bool, value: Int, gift: String?, _ th: ArtTheme) {
         let tone: RGBA = streak ? "#4fb3cf" : th.tealMid
         let strong: RGBA = streak ? (th == .dark ? "#8fd6ea" : "#1c6f88") : th.teal
-        let pulse = Ease.ease(Ease.p(t, 0.6, 0.5))
-        let k = Ease.keys(pulse, [(0, 1), (0.5, 1.08), (1, 1)])
+        let k = Ease.frames(Ease.p(t, 0.6, 0.5), [(0, 1), (0.5, 1.08), (1, 1)])
         s.G(.scale(k, k, 120, 84)) { g in
             g.C(120, 84, 40, nil, th.line, sw: 9)
             let fill = Ease.lerp(0.8, 1, Ease.out(Ease.p(t, 0, 0.6)))

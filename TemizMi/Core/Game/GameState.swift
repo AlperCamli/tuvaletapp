@@ -43,6 +43,9 @@ struct PendingReaction: Codable, Equatable, Sendable {
         }
     }
 
+    /// Avatarın hareketi: 4–5 zıplar, 3 başını sallar, 1–2 ürperir.
+    var motion: AvatarReaction { count >= 3 ? .hop : AvatarReaction(score: score) }
+
     /// 3 ve üstü puan biriktiyse en mutlu hal.
     var mood: Mood { count >= 3 ? .wow : Mood(score: score) }
 }
