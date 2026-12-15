@@ -20,14 +20,38 @@ extension UIColor {
     }
 }
 
+/// Koyu temanın nötr renkleri: zemin, yüzeyler, ayırıcı ve yazı.
+struct DarkPalette {
+    var bg: UInt32
+    /// Kart ve sayfa yüzeyi.
+    var surface: UInt32
+    /// Çip ve yükseltilmiş yüzey.
+    var surface2: UInt32
+    var tabBar: UInt32
+    var line: UInt32
+    var ink: UInt32
+    var muted: UInt32
+
+    /// Sıcak grafit: seçili palet.
+    static let warmGraphite = DarkPalette(bg: 0x161514, surface: 0x22201E, surface2: 0x2E2B28, tabBar: 0x1B1A18,
+                                          line: 0x2E2B28, ink: 0xF2F0EC, muted: 0xA29E98)
+    /// Nötr koyu gri: şu an kullanılmıyor. Dönmek için `Theme.dark = .neutralGray` yazmak yeterli.
+    static let neutralGray = DarkPalette(bg: 0x121214, surface: 0x1C1C1E, surface2: 0x2C2C2E, tabBar: 0x18181A,
+                                         line: 0x2C2C2E, ink: 0xF2F2F2, muted: 0x9A9A9E)
+}
+
 /// "Ferah" tasarımının renkleri.
 enum Theme {
-    static let bg = Color(light: 0xF4F8F8, dark: 0x0C1A1C)
-    static let surface = Color(light: 0xFFFFFF, dark: 0x13272A)
-    static let surface2 = Color(light: 0xEAF2F2, dark: 0x1C3539)
-    static let ink = Color(light: 0x0F2A2E, dark: 0xE6F2F2)
-    static let muted = Color(light: 0x4F6A6E, dark: 0x9DB7B9)
-    static let line = Color(light: 0xD6E4E5, dark: 0x284446)
+    /// Koyu temada kullanılan palet. Tek satırla değiştirilir.
+    static let dark: DarkPalette = .warmGraphite
+
+    static let bg = Color(light: 0xF4F8F8, dark: dark.bg)
+    static let surface = Color(light: 0xFFFFFF, dark: dark.surface)
+    static let surface2 = Color(light: 0xEAF2F2, dark: dark.surface2)
+    static let tabBar = Color(light: 0xFFFFFF, dark: dark.tabBar)
+    static let ink = Color(light: 0x0F2A2E, dark: dark.ink)
+    static let muted = Color(light: 0x4F6A6E, dark: dark.muted)
+    static let line = Color(light: 0xD6E4E5, dark: dark.line)
 
     /// Ana renk: düğme ve seçili öğe dolgusu. İki temada da aynı lacivert ailesinde kalır ve
     /// üstündeki yazı hep beyazdır; koyu temada yalnızca zeminden ayrışacak kadar açılır.
@@ -63,7 +87,7 @@ enum Theme {
     static let waterFront = Color(light: 0x4FB3CF, dark: 0x4FB3CF)
 
     /// Harita pinlerinin çerçevesi.
-    static let pinBorder = Color(light: 0xFFFFFF, dark: 0x13272A)
+    static let pinBorder = Color(light: 0xFFFFFF, dark: dark.surface)
 
     static let shadow = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark

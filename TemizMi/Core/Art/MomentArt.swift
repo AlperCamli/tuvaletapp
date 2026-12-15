@@ -17,7 +17,7 @@ struct ArtTheme: Equatable, Sendable {
     static let light = ArtTheme(surf: "#ffffff", surf2: "#eaf2f2", ink: "#0f2a2e", mut: "#4f6a6e", line: "#d6e4e5",
                                 cer: "#ffffff", water: "#bfe1ea", waterDeep: "#8cc8d8",
                                 teal: "#0b5d4a", tealBg: "#d7f1ea", tealMid: "#2fa58a")
-    static let dark = ArtTheme(surf: "#13272a", surf2: "#1c3539", ink: "#e6f2f2", mut: "#9db7b9", line: "#284446",
+    static let dark = ArtTheme(surf: "#22201e", surf2: "#2e2b28", ink: "#f2f0ec", mut: "#a29e98", line: "#2e2b28",
                                cer: "#e9f1f1", water: "#2c6f80", waterDeep: "#1f5563",
                                teal: "#8fe3cc", tealBg: "#0f3b33", tealMid: "#4cc7a8")
 }

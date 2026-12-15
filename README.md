@@ -86,6 +86,8 @@ Onaylanan "Oyunlaştırma planı"nın ön yüzü. Seviye ve XP yok; seri (su dam
 - **Zincirle yenileme:** liste en üstteyken aşağı çekilince zincir uzar; eşik aşılıp bırakılınca sifon çekilir,
   su kartların arkasında yükselir ve liste yenilenir (prototip B7: 70 pt eşik, 64 pt boşluk, 1,5 sn). Liste ve Topluluk
   sekmelerinde `.chainRefresh { }` ile eklenir; iOS 18+ kaydırma konumunu ve bırakma anını sistemden okur.
+- **Koyu tema:** zemin ve yüzeyler "sıcak grafit" paletinden gelir (`DarkPalette.warmGraphite`). Nötr koyu
+  gri palet de `DarkPalette.neutralGray` olarak saklıdır; `Theme.dark` satırı değiştirilerek dönülür.
 - **Renk kuralı:** ana düğmeler iki temada da lacivert dolgu ve beyaz yazıdır (`Theme.primary`,
   koyu temada yalnızca zeminden ayrışacak kadar açılır). Metin, ikon ve bağlantılar `Theme.primaryText`
   kullanır. Ekranlarda sabit renk yazılmaz; hepsi `Theme` içindeki adlardan gelir.
