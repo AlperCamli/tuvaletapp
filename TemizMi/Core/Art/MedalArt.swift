@@ -83,7 +83,14 @@ enum MedalArt {
     }
 
     /// 64x64 kutuda rozet. `secret`: koşulu gizli rozet, soru işaretiyle çizilir.
-    static func draw(_ s: Sketch, rarity r: Rarity, category: BadgeCategory, secret: Bool = false) {
+    /// `ribbon`: kurdelenin açılma oranı (rozet açılışında 0'dan 1'e). `showRays`: açılışta madalyanın kendi ışınları gizlenir.
+    static func draw(_ s: Sketch, rarity r: Rarity, category: BadgeCategory, secret: Bool = false,
+                     ribbon: Double = 1, showRays: Bool = true) {
+        // Kurdele üst kenarından aşağı doğru açılır.
+        func unfurl(_ top: Double, _ body: (Sketch) -> Void) {
+            if ribbon <= 0 { return }
+            if ribbon == 1 { body(s) } else { s.G(.scale(1, ribbon, 32, top), body) }
+        }
         let m = style(r)
         let cat: BadgeCategory? = secret ? nil : category
         switch r {
@@ -101,15 +108,17 @@ enum MedalArt {
             s.P("M19.5 26A13.5 13.5 0 0 1 28 18.8", nil, .white, sw: 2.4, op: 0.6)
             s.add(star4(50, 12, 5.5), .white, nil, sw: 0, op: 1)
         case .nadir:
-            tails(s, 28, m.r1, m.r2)
+            unfurl(36) { tails($0, 28, m.r1, m.r2) }
             s.C(32, 28, 21, m.c, OL, sw: 1.6)
             s.C(32, 28, 18.5, nil, .white, sw: 1.1, op: 0.55)
             s.C(32, 28, 16.5, m.d)
             placeGlyph(s, cat, 0.72, 28)
         case .epik:
-            s.P("M26 40L19 61L26 57.5L30 63L32 44Z", m.d, OL, sw: 1.5)
-            s.P("M38 40L45 61L38 57.5L34 63L32 44Z", m.d, OL, sw: 1.5)
-            s.P("M28.5 42L28.5 63L32 60L35.5 63L35.5 42Z", m.r1, OL, sw: 1.5)
+            unfurl(40) { g in
+                g.P("M26 40L19 61L26 57.5L30 63L32 44Z", m.d, OL, sw: 1.5)
+                g.P("M38 40L45 61L38 57.5L34 63L32 44Z", m.d, OL, sw: 1.5)
+                g.P("M28.5 42L28.5 63L32 60L35.5 63L35.5 42Z", m.r1, OL, sw: 1.5)
+            }
             var pleats = ""
             for i in 0..<16 {
                 let a = Double(i) / 16 * .pi * 2
@@ -132,8 +141,8 @@ enum MedalArt {
             }
             hex.append(.close)
             let crystal = Paint.linear([GradStop(offset: 0, color: "#ff7ab0"), GradStop(offset: 1, color: "#7c4dff")], x1: 0, y1: 0, x2: 1, y2: 1)
-            rays(s, "#e04f8a", 30)
-            tails(s, 30, m.r1, m.r2)
+            if showRays { rays(s, "#e04f8a", 30) }
+            unfurl(38) { tails($0, 30, m.r1, m.r2) }
             s.add(hex, nil, OL, sw: 1.6, op: 1, grad: crystal)
             s.P("M32 8L32 52M13 19L51 41M51 19L13 41", nil, .white, sw: 1, op: 0.28)
             s.C(32, 30, 13.5, m.d)
@@ -151,8 +160,8 @@ enum MedalArt {
             let gold = Paint.linear([GradStop(offset: 0, color: "#fff1a8"), GradStop(offset: 0.5, color: "#f6c937"),
                                      GradStop(offset: 1, color: "#d99a12")], x1: 0, y1: 0, x2: 1, y2: 1)
             s.C(32, 28, 29, "#f6c937", op: 0.22)
-            rays(s, m.c, 28)
-            tails(s, 28, m.r1, m.r2)
+            if showRays { rays(s, m.c, 28) }
+            unfurl(36) { tails($0, 28, m.r1, m.r2) }
             for side in [-1.0, 1.0] {
                 for i in 0..<5 {
                     let deg = 110 + Double(i) * 22

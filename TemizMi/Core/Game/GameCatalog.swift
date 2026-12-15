@@ -27,6 +27,17 @@ enum Rarity: String, Codable, CaseIterable, Comparable, Sendable {
         }
     }
 
+    /// Oyuncuların yüzde kaçında bulunduğu (örnek oran).
+    var unlockShare: String {
+        switch self {
+        case .yaygin: return "%62"
+        case .nadir: return "%18"
+        case .epik: return "%4,1"
+        case .efsanevi: return "%0,8"
+        case .mitik: return "%0,1"
+        }
+    }
+
     /// Rozetin biçimi.
     var medalName: String {
         switch self {

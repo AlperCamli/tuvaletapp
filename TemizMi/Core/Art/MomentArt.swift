@@ -108,6 +108,8 @@ enum Moment: Equatable, Sendable {
     case bubbles(score: Int)
     case stamp(score: Int, placeName: String)
     case badge(BadgeDef)
+    /// B4: ilk puanda hayvanın izleri ekranı geçer ve İlk Adım rozeti açılır.
+    case firstStep(bird: Bool)
     case streak(days: Int)
     case total(count: Int, giftName: String?)
     case supporterThanks(tier: SupportTier, look: AvatarLook)
@@ -121,8 +123,10 @@ enum Moment: Equatable, Sendable {
         }
     }
 
-    init(extra: ExtraMoment) {
+    init(extra: ExtraMoment, look: AvatarLook? = nil) {
         switch extra {
+        case .badge("ilk") where look != nil:
+            self = .firstStep(bird: look?.animal.isBird ?? false)
         case .badge(let key):
             self = .badge(GameCatalog.badge(key) ?? GameCatalog.badges[0])
         case .milestone(.streak(let days)):
@@ -140,6 +144,7 @@ enum Moment: Equatable, Sendable {
         case .bubbles: return 1.6
         case .stamp: return 1.0
         case .badge(let b): return b.rarity >= .efsanevi ? 2.2 : 1.5
+        case .firstStep: return 1.5
         case .streak, .total: return 1.6
         case .supporterThanks: return 2.7
         }
@@ -161,6 +166,7 @@ enum Moment: Equatable, Sendable {
         case .drop: return "Kaydedildi"
         case .stamp(let score, _): return "Mühür: " + ScoreStyle.of(score).word
         case .badge(let b): return "Yeni rozet: \(b.name)"
+        case .firstStep: return "İlk Adım rozeti senin"
         case .streak(let days): return "\(days) günlük seri!"
         case .total(let count, let gift): return "\(count). puanın!" + (gift.map { " Yeni eşya: \($0)" } ?? "")
         case .supporterThanks: return "Pırıl pırıl, herkes için. Teşekkürler!"
@@ -175,6 +181,7 @@ enum Moment: Equatable, Sendable {
         case .bubbles(let score): MomentArt.bubbles(s, t, score, theme)
         case .stamp(let score, let name): MomentArt.stamp(s, t, score, name, theme)
         case .badge(let b): MomentArt.badge(s, t, b, theme)
+        case .firstStep(let bird): MomentArt.firstStep(s, t, bird, theme)
         case .streak(let days): MomentArt.counter(s, t, streak: true, value: days, gift: nil, theme)
         case .total(let count, let gift): MomentArt.counter(s, t, streak: false, value: count, gift: gift, theme)
         case .supporterThanks(let tier, let look):
@@ -294,7 +301,7 @@ enum MomentArt {
             let r = Ease.out(Ease.p(t, delay, 0.8))
             if r > 0 && r < 1 {
                 let k = Ease.lerp(0.4, 3.4, r)
-                s.G(.scale(k, k, 120, 150), op: 1 - r) { $0.E(120, 150, 22, 6, nil, sc.fill, sw: 3 / k) }
+                s.G(.scale(k, k, 120, 150), op: 1 - r) { $0.E(120, 150, 22, 6, nil, sc.fill, sw: 3) }
             }
         }
         popIn(s, t, 0.75, 0.45, 120, 96) { $0.C(120, 96, 28, sc.fill, OL) }
@@ -337,7 +344,7 @@ enum MomentArt {
         popIn(s, t, 0.95, 0.5, 120, 84) { g in
             g.C(120, 84, 34, "#ffffffa6", th.tealMid, sw: 3)
             g.C(108, 72, 6, .white)
-            check(g, 121, 86, 1.3, "#0b5d4a")
+            check(g, 121, 86, 1.3, th.teal)
         }
         fadeIn(s, t, 1.15) { $0.T("Pırıl pırıl, teşekkürler", 120, 24, 15, 700, th.ink) }
     }
@@ -346,7 +353,7 @@ enum MomentArt {
 
     static func stamp(_ s: Sketch, _ t: Double, _ score: Int, _ placeName: String, _ th: ArtTheme) {
         let sc = ScoreStyle.of(score)
-        let ink: RGBA = th == .dark ? sc.fill : sc.deep
+        let ink = sc.deep
         let shake = Ease.p(t, 0.42, 0.35)
         let dx = Ease.frames(shake, [(0, 0), (0.3, 2), (0.6, -2), (1, 0)])
         let dy = Ease.frames(shake, [(0, 0), (0.3, 3), (0.6, 1), (1, 0)])
@@ -355,7 +362,7 @@ enum MomentArt {
             let name = placeName.count > 20 ? String(placeName.prefix(19)) + "…" : placeName
             g.T(name, 58, 52, 13, 800, th.ink, anchor: .start)
             for (i, label) in ["Genel", "Temizlik", "Koku", "Kâğıt ve sabun"].enumerated() {
-                g.T(label, 58, 78 + Double(i) * 22, 12, 500, th.mut, anchor: .start)
+                g.T(label, 58, 78 + Double(i) * 22, 12, 400, th.mut, anchor: .start)
                 g.R(150, 68 + Double(i) * 22, 32, 14, 7, th.surf2)
             }
         }
@@ -412,14 +419,14 @@ enum MomentArt {
                     wedges.append(.line(cx + len * cos(a + half), cy + len * sin(a + half)))
                     wedges.append(.close)
                 }
-                let m = Affine.translate(cx, cy).rotated(t * 22.5).scaled(k).translated(-cx, -cy)
+                let m = Affine.translate(cx, cy).rotated(-t * 22.5).scaled(k).translated(-cx, -cy)
                 s.G(m, op: Ease.keys(burst, [(0, 0), (0.6, 1), (1, 0.9)])) { $0.add(wedges, nil, nil, sw: 0, op: 1, grad: beams) }
             }
             ring(s, t, 0.3, 0.8, g1, 5)
             ring(s, t, 0.55, 1.1, g2, 3)
             let orbit = Ease.ease(Ease.p(t, 0.65, 0.5))
             if orbit > 0 {
-                s.G(.rotate(-t * 33, cx, cy), op: orbit) { g in
+                s.G(Affine.translate(0, 6 * (1 - orbit)).then(.rotate(t * 32.7, cx, cy)), op: orbit) { g in
                     for i in 0..<8 {
                         let a = Double(i) * 45 * .pi / 180
                         let blink = 0.6 + 0.4 * sin(t * 3.5 + Double(i))
@@ -486,24 +493,45 @@ enum MomentArt {
             let k = size / 64 * Ease.frames(u, [(0, 0.2), (0.6, 1.12), (1, 1)], spring)
             let rot = Ease.frames(u, [(0, -40), (0.6, 6), (1, 0)], spring)
             let m = Affine.translate(cx, cy).rotated(rot).scaled(k).translated(-32, -32)
-            s.G(m, op: min(1, Ease.frames(u, [(0, 0), (0.6, 1), (1, 1)], spring))) { MedalArt.draw($0, rarity: r, category: b.category) }
+            s.G(m, op: min(1, Ease.frames(u, [(0, 0), (0.6, 1), (1, 1)], spring))) {
+                MedalArt.draw($0, rarity: r, category: b.category,
+                              ribbon: max(0, Ease.cubic(0.3, 1.4, 0.6, 1, Ease.p(t, 0.5, 0.45))), showRays: false)
+            }
         }
         fadeIn(s, t, 0.6) { $0.T("Yeni rozet: \(b.name)", 120, 160, 15, 800, th.ink) }
-        fadeIn(s, t, 0.8) { $0.T("\(r.name) · \(r.medalName)", 120, 182, 12.5, 700, th.mut) }
+        fadeIn(s, t, 0.8) { $0.T("\(r.name) · \(r.medalName) · \(r.unlockShare)", 120, 182, 12.5, 700, th.mut) }
+    }
+
+    // MARK: B4 İlk puan
+
+    static func firstStep(_ s: Sketch, _ t: Double, _ bird: Bool, _ th: ArtTheme) {
+        for (i, p) in [(30.0, 160.0), (58, 142), (84, 150), (110, 128), (136, 136), (160, 112)].enumerated() {
+            let u = Ease.p(t, Double(i) * 0.13, 0.28)
+            if u <= 0 { continue }
+            let k = Ease.lerp(0.2, 1, Ease.pop(u))
+            s.G(Affine.translate(p.0, p.1).scaled(k).translated(-p.0, -p.1), op: min(0.9, 0.9 * Ease.pop(u))) {
+                AvatarArt.paw($0, p.0, p.1, bird: bird, scale: 1.6)
+            }
+        }
+        popIn(s, t, 1, 0.45, 196, 74) { g in
+            g.C(196, 74, 28, th.tealMid, OL)
+            AvatarArt.paw(g, 196, 76, bird: bird, scale: 1.8, color: .white)
+        }
+        fadeIn(s, t, 1.15) { $0.T("İlk Adım rozeti senin", 120, 30, 15, 700, th.ink) }
     }
 
     private static func ring(_ s: Sketch, _ t: Double, _ delay: Double, _ dur: Double, _ c: RGBA, _ width: Double) {
         let u = Ease.out(Ease.p(t, delay, dur))
         if u <= 0 || u >= 1 { return }
         let k = Ease.lerp(0.5, 1.7, u)
-        s.C(120, 76, 44 * k, nil, c.alpha(0.8 * (1 - u)), sw: width)
+        s.C(120, 76, 44 * k, nil, c.alpha(0.8 * (1 - u)), sw: width * k)
     }
 
     // MARK: B2 Seri ve toplam puan
 
     static func counter(_ s: Sketch, _ t: Double, streak: Bool, value: Int, gift: String?, _ th: ArtTheme) {
-        let tone: RGBA = streak ? "#4fb3cf" : th.tealMid
-        let strong: RGBA = streak ? (th == .dark ? "#8fd6ea" : "#1c6f88") : th.teal
+        let tone: RGBA = streak ? "#f08a3c" : th.tealMid
+        let strong: RGBA = streak ? "#c25a12" : th.teal
         let k = Ease.frames(Ease.p(t, 0.6, 0.5), [(0, 1), (0.5, 1.08), (1, 1)])
         s.G(.scale(k, k, 120, 84)) { g in
             g.C(120, 84, 40, nil, th.line, sw: 9)
@@ -511,14 +539,14 @@ enum MomentArt {
             g.add(Geo.arc(120, 84, 40, from: 0, to: fill), nil, tone, sw: 9, op: 1)
         }
         if streak {
-            popIn(s, t, 0.75, 0.45, 120, 40) { g in
-                g.G(Affine.translate(120, 42).scaled(1.5)) { d in
-                    d.P("M0 -13C5 -5 8 -1 8 3.5A8 8 0 0 1 -8 3.5C-8 -1 -5 -5 0 -13Z", "#4fb3cf", OL, sw: 1.4)
-                    d.P("M-4 4a4.4 4.4 0 0 0 3.4 4", nil, .white, sw: 1.6, op: 0.8)
+            popIn(s, t, 0.75, 0.45, 120, 42) { g in
+                g.G(Affine.translate(120, 44).scaled(1.3)) { d in
+                    d.P("M0 -16C6 -8 10 -4 10 4A10 10 0 0 1 -10 4C-10 -2 -6 -4 -4 -10C-2 -4 0 -3 2 -2C3 -8 1 -12 0 -16Z", "#f08a3c", OL, sw: 1.5)
+                    d.P("M0 -4C3 0 5 2 5 5A5 5 0 0 1 -5 5C-5 2 -2 0 0 -4Z", "#f6c937")
                 }
             }
         }
-        s.G(clip: Geo.rect(76, 62, 88, 44)) { g in
+        s.G(clip: Geo.rect(84, 62, 72, 44)) { g in
             let up = Ease.ease(Ease.p(t, 0.65, 0.35))
             if up < 1 {
                 g.G(.translate(0, -26 * up), op: 1 - up) { $0.T("\(value - 1)", 120, 96, value > 999 ? 24 : 34, 800, th.ink) }
@@ -528,12 +556,14 @@ enum MomentArt {
                 g.G(.translate(0, 26 * (1 - inn)), op: min(1, inn)) { $0.T("\(value)", 120, 96, value > 999 ? 24 : 34, 800, strong) }
             }
         }
-        let out = Ease.p(t, 0.7, 0.2)
+        let out = Ease.ease(Ease.p(t, 0.7, 0.2))
         if out < 1 { s.T(streak ? "\(value - 1) gün" : "\(value - 1) puan", 120, 148, 15, 700, th.mut, op: 1 - out) }
         fadeIn(s, t, 0.85) { $0.T(streak ? "\(value) günlük seri!" : "\(value). puanın!", 120, 148, 16, 800, strong) }
         if let gift {
             popIn(s, t, 1.05, 0.45, 120, 174) { g in
-                g.R(34, 160, 172, 28, 14, th.tealBg)
+                // Prototipteki hap 132 birim; uzun eşya adlarında genişler.
+                let w = max(132, Double(gift.count) * 7 + 96)
+                g.R(120 - w / 2, 160, w, 28, 14, th.tealBg)
                 g.T("Yeni eşya: \(gift)", 120, 179, 13, 700, th.teal)
             }
         }
@@ -565,22 +595,25 @@ enum MomentArt {
                 s.E(p.0, p.1, p.2, p.3, "#b9a98a", op: 0.55 * smudge)
             }
         }
-        let d = Ease.cubic(0.5, 0, 1, 0.6, Ease.p(t, 0.25, 0.55))
-        if d > 0 && d < 1 {
-            s.G(Affine.translate(110, 250 - 170 * (1 - d)).scaled(2.2), op: Ease.keys(d, [(0, 0), (0.1, 1), (0.9, 1), (1, 0)])) {
+        let dRaw = Ease.p(t, 0.25, 0.55)
+        if dRaw > 0 && dRaw < 1 {
+            // Damla sürenin %90'ında suya değer, kalan sürede söner.
+            let fall: (Double) -> Double = { Ease.cubic(0.5, 0, 1, 0.6, $0) }
+            let d = Ease.frames(dRaw, [(0, 0), (0.9, 1), (1, 1)], fall)
+            s.G(Affine.translate(110, 250 - 170 * (1 - d)).scaled(2.2), op: Ease.frames(dRaw, [(0, 0), (0.1, 1), (0.9, 1), (1, 0)], fall)) {
                 $0.P("M0 -7C3 -2 5 1 5 3.5A5 5 0 0 1 -5 3.5C-5 1 -3 -2 0 -7Z", c.0, OL, sw: 0.7)
             }
         }
         let rp = Ease.out(Ease.p(t, 0.78, 0.9))
         if rp > 0 && rp < 1 {
             let k = Ease.lerp(0.3, 4, rp)
-            s.E(110, 254, 16 * k, 4 * k, nil, RGBA("#7cc6dc").alpha(1 - rp), sw: 2.2)
+            s.E(110, 254, 16 * k, 4 * k, nil, RGBA("#7cc6dc").alpha(1 - rp), sw: 2.2 * k)
         }
         for b in [(96.0, 0.95, -10.0), (112, 1.05, 8), (124, 1.15, -4), (104, 1.25, 12), (118, 1.35, -12)] {
             let u = Ease.out(Ease.p(t, b.1, 1))
             if u <= 0 || u >= 1 { continue }
             let radius = 4 + b.0.truncatingRemainder(dividingBy: 3)
-            s.C(b.0 + b.2 * u, 252 - 70 * u, radius, "#ffffff99", RGBA("#7cc6dc").alpha(Ease.keys(u, [(0, 0), (0.2, 1), (1, 0)])), sw: 1.4,
+            s.C(b.0 + b.2 * u, 252 - 70 * u, radius, "#ffffff99", "#7cc6dc", sw: 1.4,
                 op: Ease.keys(u, [(0, 0), (0.2, 1), (1, 0)]))
         }
         for p in [(64.0, 186.0, 1.5), (160, 206, 1.62), (146, 170, 1.74), (70, 262, 1.86)] {
@@ -598,8 +631,8 @@ enum MomentArt {
         }
         var supporter = look
         supporter.items.back = tier.capeKey
-        popIn(s, t, 2.0, 0.5, 50, 300) { g in
-            g.G(Affine.translate(50, 332 - 75 * 0.6).scaled(0.6)) { AvatarArt.animal($0, supporter, 0, 0, .wow) }
+        popIn(s, t, 2.0, 0.5, 38, 322) { g in
+            g.G(Affine.translate(38, 311.5).scaled(0.3)) { AvatarArt.animal($0, supporter, 0, 0, .happy) }
         }
     }
 }

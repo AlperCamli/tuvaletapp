@@ -75,11 +75,7 @@ struct MapScreen: View {
     private var bottomCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             if store.isLoading && !store.hasLoaded {
-                HStack(spacing: 10) {
-                    ProgressView()
-                    Text("Yakındaki tuvaletler yükleniyor…").font(.app(14)).foregroundStyle(Theme.muted)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                RollLoader().frame(maxHeight: 170)
             } else if store.needsFirstLoad {
                 LoadFailedView()
             } else if store.locationDenied {

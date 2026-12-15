@@ -86,3 +86,61 @@ private struct FlushSwirl: View {
             .padding(4)
     }
 }
+
+/// Kartların arkasındaki su: çekerken yükselir, yenilenirken dalgalar akar, bitince süzülüp kaybolur.
+struct RefreshWater: View {
+    let pull: CGFloat
+    let isRefreshing: Bool
+    let isDraining: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let back = Color(light: 0x7CC6DC, dark: 0x7CC6DC).opacity(0.35)
+    private static let front = Color(light: 0x4FB3CF, dark: 0x4FB3CF).opacity(0.35)
+
+    var body: some View {
+        // 0: su tamamen yukarıda, 1: tamamen aşağıda.
+        let lowered: CGFloat = isRefreshing ? 0 : (isDraining ? 1 : 1 - min(1, pull / 90) * 0.55)
+        let opacity: Double = isRefreshing ? 1 : (isDraining || pull <= 8 ? 0 : 0.7)
+
+        GeometryReader { geo in
+            TimelineView(.animation(paused: !isRefreshing || reduceMotion)) { timeline in
+                let time = timeline.date.timeIntervalSinceReferenceDate
+                ZStack {
+                    RefreshWave(top: geo.size.height * 30 / 400, amplitude: 5, shift: CGFloat(time / 1.7) * 120)
+                        .fill(Self.back)
+                    RefreshWave(top: geo.size.height * 60 / 400, amplitude: 4, shift: CGFloat(time / 1.1) * 120)
+                        .fill(Self.front)
+                }
+            }
+            .offset(y: lowered * geo.size.height)
+            .opacity(opacity)
+            .animation(isDraining ? .easeIn(duration: 0.6) : .easeOut(duration: 0.3), value: lowered)
+            .animation(.easeOut(duration: isDraining ? 0.6 : 0.3), value: opacity)
+        }
+        .clipped()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// 60 pt dalga boylu su yüzeyi; `shift` kadar sola akar.
+private struct RefreshWave: Shape {
+    let top: CGFloat
+    let amplitude: CGFloat
+    let shift: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+        var x = rect.minX
+        while x <= rect.maxX + 6 {
+            let y = top + CGFloat(sin(Double(x + shift) / 60 * 2 * .pi)) * amplitude
+            p.addLine(to: CGPoint(x: x, y: y))
+            x += 6
+        }
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        p.closeSubpath()
+        return p
+    }
+}

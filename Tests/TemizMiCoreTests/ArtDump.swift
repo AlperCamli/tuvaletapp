@@ -40,6 +40,12 @@ final class ArtDump: XCTestCase {
         ]
         if ProcessInfo.processInfo.environment["TEMIZMI_ART_DENSE"] != nil {
             // Sık kareler: animasyonun akışını denetlemek için.
+            let loops: [(String, LoopArt, Double)] = [("d-roll", .roll(text: "Yakındaki tuvaletler yükleniyor"), 1.1), ("d-water", .water(text: "Yorumlar geliyor"), 3),
+                                                      ("d-search", .searching(looks[4]), 2.4), ("d-tumble", .tumble, 1.8)]
+            for (name, art, span) in loops {
+                for i in 0..<10 { try write("\(name)-\(i)", art.frame(at: span * Double(i + 1) / 10, theme: .light)) }
+            }
+            for i in 0..<10 { try write("d-first-\(i)", Moment.firstStep(bird: false).frame(at: 0.15 * Double(i + 1), theme: .light)) }
             for (name, kind, look) in [("d-hop", AvatarReaction.hop, looks[1]), ("d-nod", .nod, looks[2]), ("d-shake", .shake, looks[4])] {
                 for i in 0..<10 {
                     try write("\(name)-\(i)", AvatarArt.scene(look, mood: kind == .shake ? .sad : .happy, reaction: kind, time: kind.totalDuration * Double(i + 1) / 11))

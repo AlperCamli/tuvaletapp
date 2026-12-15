@@ -4,6 +4,7 @@ struct ListScreen: View {
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var router: Router
     @State private var refreshing = false
+    @State private var draining = false
     /// Listenin en üstünden aşağı çekilen mesafe.
     @State private var pull: CGFloat = 0
     /// Eşik aşıldıktan sonra ulaşılan en uzak nokta; parmağın bırakıldığını buradan anlarız.
@@ -42,17 +43,15 @@ struct ListScreen: View {
 
                 let rows = store.sortedPlaces
                 if store.isLoading && !store.hasLoaded {
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+                    RollLoader().padding(.top, 24)
                 } else if store.needsFirstLoad {
                     LoadFailedView()
                         .card(padding: 16)
                         .padding(.horizontal, 14)
                 } else if rows.isEmpty {
                     VStack(spacing: 12) {
-                        Text("Bu filtrelere uyan tuvalet yok").font(.app(18, .bold))
-                        Text("Bir filtreyi kaldırmayı ya da minimum puanı düşürmeyi dene.")
-                            .font(.app(15))
-                            .foregroundStyle(Theme.muted)
+                        // B5: avatar dürbünle sağa sola bakar.
+                        LoopArtView(art: .searching(store.game.look)).frame(maxWidth: 260)
                         Button("Filtreleri temizle") { store.filters.clear() }
                             .buttonStyle(.app(.secondary, fullWidth: false))
                     }
@@ -77,7 +76,14 @@ struct ListScreen: View {
         }
         .coordinateSpace(name: "liste")
         .onPreferenceChange(PullOffsetKey.self) { offset in pullChanged(to: offset) }
-        .background(Theme.bg)
+        .background {
+            ZStack {
+                Theme.bg
+                // Su kartların arkasında kalır.
+                RefreshWater(pull: pull, isRefreshing: refreshing, isDraining: draining)
+            }
+            .ignoresSafeArea(edges: .top)
+        }
         .overlay(alignment: .top) {
             ChainPull(pull: pull, isRefreshing: refreshing)
         }
@@ -106,7 +112,7 @@ struct ListScreen: View {
         }
     }
 
-    /// Zincir bırakılınca: girdap döner, liste 64 pt aşağıda bekler, en az 0,9 sn sonra yerine döner.
+    /// Zincir bırakılınca: girdap döner, liste 64 pt aşağıda bekler, 1,5 sn sonra yerine döner ve su süzülür.
     private func pullChain() {
         guard !refreshing else { return }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -116,12 +122,15 @@ struct ListScreen: View {
         }
         Task { @MainActor in
             async let refresh: Void = store.chainRefresh()
-            try? await Task.sleep(for: .milliseconds(reduceMotion ? 600 : 900))
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 600 : 1500))
             await refresh
             // Prototipteki geri dönüş: 0,35 sn, hafifçe taşarak.
+            draining = true
             withAnimation(.spring(response: 0.35, dampingFraction: 0.62)) { refreshing = false }
             if !store.offline { store.showToast("Az önce güncellendi") }
             UIAccessibility.post(notification: .announcement, argument: "Liste yenilendi")
+            try? await Task.sleep(for: .milliseconds(700))
+            draining = false
         }
     }
 }

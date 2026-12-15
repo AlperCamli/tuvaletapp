@@ -84,7 +84,10 @@ Onaylanan "Oyunlaştırma planı"nın ön yüzü. Seviye ve XP yok; seri (su dam
 - **Rozetler:** 10 kategoride 46 rozet, 5 nadirlik kademesi, her kademenin ayrı biçimi ve kurdelesi.
 - **Adil oyun:** yalnızca konumu doğrulanmış puan sayılır; aynı yere günde 1, dakikada en fazla 2 puan.
 - **Zincirle yenileme:** liste en üstteyken aşağı çekilince zincir uzar; eşik aşılıp bırakılınca sifon çekilir,
-  su kartların arkasında yükselir ve liste yenilenir.
+  su kartların arkasında yükselir ve liste yenilenir (prototip B7: 70 pt eşik, 64 pt boşluk, 1,5 sn).
+- **Animasyonlar:** onaylı HTML prototiplerindeki süre, gecikme ve eğrilerle aynıdır; her ara kare
+  aralığı CSS'teki gibi kendi eğrisiyle ilerler (`Ease.frames`). Yükleme ruloları (B8, B9), boş
+  durumlar (B5, B6), ilk puan izleri (B4) ve avatar tepkisi (A8) `Core/Art` içindedir.
 - **Topluluk sekmesi:** liderlik tablosu, takma ada göre oyuncu arama, oyuncu profili ve sol alttaki
   yuvarlak düğmeden açılan market.
 - **Market ve Damla:** Damla yalnızca uygulamada kazanılır (sayılan puan 10, durum bildirimi 3, günlük

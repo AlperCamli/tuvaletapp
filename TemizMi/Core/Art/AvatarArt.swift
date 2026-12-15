@@ -355,7 +355,8 @@ enum AvatarArt {
 
     /// Hayvanı baş merkezi (cx, cy) olacak biçimde çizer. Gövde 42 birim aşağıdadır.
     static func animal(_ s: Sketch, _ look: AvatarLook, _ cx: Double, _ cy: Double, _ m: Mood,
-                       feet: Bool = true, binoculars: Bool = false) {
+                       feet: Bool = true, binoculars: Bool = false, headTilt: Double = 0) {
+        let whole = s
         let a = look.animal
         let pl = palette(look)
         let col = pl.col, dk = pl.dk
@@ -443,7 +444,8 @@ enum AvatarArt {
             if !bird || hand != nil { s.E(cx + 15, by + (hand == "kahve" ? 9 : 12), 6, 7, pc, OL) }
         }
 
-        // Baş
+        // Baş: `headTilt` ile sağa sola bakabilir (B5).
+        whole.G(.rotate(headTilt, cx, hy + r * 0.8)) { s in
         switch a {
         case .kedi:
             s.P("M\(cx - 20) \(hy - 8)L\(cx - 16) \(hy - 30)L\(cx - 4) \(hy - 20)Z", col, OL)
@@ -514,6 +516,7 @@ enum AvatarArt {
             s.C(cx + 6, hy - 4, 2, "#bfe1ea")
         }
         if let head = it.head { headItem(s, head, cx, hy, r) }
+        }
         if it.neck == "papyon" {
             s.P("M\(cx) \(hy + 21)l-10 -6v12z", "#3d7be0", OL)
             s.P("M\(cx) \(hy + 21)l10 -6v12z", "#3d7be0", OL)

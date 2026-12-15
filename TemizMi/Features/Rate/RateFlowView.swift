@@ -202,7 +202,7 @@ struct RateFlowView: View {
 
     /// K1: tek ana animasyon, ardından en fazla iki ek an.
     private func moments(for outcome: RatingOutcome) -> [Moment] {
-        [Moment(main: outcome.main, score: sentScore, placeName: place.name)] + outcome.extras.map { Moment(extra: $0) }
+        [Moment(main: outcome.main, score: sentScore, placeName: place.name)] + outcome.extras.map { Moment(extra: $0, look: store.game.look) }
     }
 
     // MARK: Puan verilemiyor

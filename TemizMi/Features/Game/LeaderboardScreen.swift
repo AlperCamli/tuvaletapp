@@ -126,7 +126,7 @@ struct LeaderboardScreen: View {
             .groupedCard()
             .opacity(searching ? 0.5 : 1)
         } else if searching || results == nil {
-            ProgressView().frame(maxWidth: .infinity).padding(.vertical, 40)
+            LoopArtView(art: .water(text: "Oyuncular aranıyor")).frame(maxWidth: 220).frame(maxWidth: .infinity).padding(.vertical, 12)
         } else {
             VStack(spacing: 8) {
                 Text("Bu adla oyuncu bulunamadı").font(.app(17, .bold))
@@ -207,7 +207,7 @@ struct LeaderboardScreen: View {
                     .foregroundStyle(Theme.muted)
 
                 if loading && page == nil {
-                    ProgressView().frame(maxWidth: .infinity).padding(.vertical, 40)
+                    LoopArtView(art: .water(text: "Sıralama geliyor")).frame(maxWidth: 220).frame(maxWidth: .infinity).padding(.vertical, 12)
                 } else if let page {
                     VStack(spacing: 0) {
                         ForEach(Array(page.top.enumerated()), id: \.element.id) { index, entry in

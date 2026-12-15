@@ -25,6 +25,61 @@ struct MomentPlayer: View {
     }
 }
 
+/// Yükleme ve boş durum sahneleri (B5, B6, B8, B9). Döngüler sürer, tek seferlikler son karede durur.
+/// Azaltılmış harekette sabit kare gösterilir.
+struct LoopArtView: View {
+    let art: LoopArt
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var start = Date()
+
+    private var theme: ArtTheme { scheme == .dark ? .dark : .light }
+
+    var body: some View {
+        Group {
+            if reduceMotion {
+                DrawingView(drawing: art.frame(at: art.duration ?? 2.4, theme: theme))
+            } else {
+                TimelineView(.animation) { timeline in
+                    let elapsed = max(0, timeline.date.timeIntervalSince(start))
+                    DrawingView(drawing: art.frame(at: min(elapsed, art.duration ?? .infinity), theme: theme))
+                }
+            }
+        }
+        .onAppear { start = Date() }
+        .accessibilityLabel(art.caption)
+    }
+}
+
+/// B8: yükleme 400 ms'den kısa sürerse hiç görünmez; 10 saniyeyi geçerse "Bağlantı yavaş" yazısı eklenir.
+struct RollLoader: View {
+    var text = "Yakındaki tuvaletler yükleniyor"
+    @State private var visible = false
+    @State private var slow = false
+
+    var body: some View {
+        VStack(spacing: 6) {
+            if visible {
+                LoopArtView(art: .roll(text: text))
+                    .frame(maxWidth: 240)
+                    .transition(.opacity)
+                if slow {
+                    Text("Bağlantı yavaş").font(.app(13, .bold)).foregroundStyle(Theme.muted)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .task {
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.2)) { visible = true }
+            try? await Task.sleep(for: .milliseconds(9600))
+            guard !Task.isCancelled else { return }
+            withAnimation { slow = true }
+        }
+    }
+}
+
 /// Ana puan animasyonunu ve ardından en fazla iki ek anı sırayla oynatır.
 /// Dokununca sıradaki ana geçer.
 struct MomentSequenceView: View {

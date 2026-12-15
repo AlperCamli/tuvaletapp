@@ -46,6 +46,10 @@ struct DetailSheet: View {
                     SectionTitle(text: "Yol", size: 15).padding(.top, 18).padding(.bottom, 8)
                     routePreview(place)
                     SectionTitle(text: "Son yorumlar", size: 15).padding(.top, 18).padding(.bottom, 8)
+                    if place.reviews.isEmpty {
+                        // B6: rulo yuvarlanarak gelir, ilk puana davet eder.
+                        LoopArtView(art: .tumble).frame(maxWidth: 260).frame(maxWidth: .infinity)
+                    }
                     VStack(spacing: 8) {
                         ForEach(place.reviews) { review in
                             reviewCard(review)
