@@ -11,6 +11,7 @@ struct ProfileStack: View {
                     switch route {
                     case .notifications: NotificationsScreen()
                     case .settings: SettingsScreen()
+                    case .fairPlay: FairPlayScreen()
                     case .badges: BadgesScreen()
                     case .wardrobe: WardrobeScreen()
                     }
@@ -238,7 +239,7 @@ struct ProfileHome: View {
                         .card(padding: 10)
                     }
                     ForEach(0..<max(0, 3 - shown.count), id: \.self) { _ in
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
                             .strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1.5, dash: [5, 5]))
                             .frame(maxWidth: .infinity, minHeight: 126)
                             .accessibilityHidden(true)
@@ -396,7 +397,7 @@ struct NotificationsScreen: View {
                                 .font(.system(size: 15, weight: .bold))
                                 .foregroundStyle(item.kind.ink)
                                 .frame(width: 36, height: 36)
-                                .background(item.kind.background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .background(item.kind.background, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                                 .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.title).font(.app(15, .bold)).foregroundStyle(Theme.ink)
@@ -426,6 +427,11 @@ struct SettingsScreen: View {
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var router: Router
 
+    private var hiddenBinding: Binding<Bool> {
+        Binding(get: { store.game.hiddenFromLeaderboard },
+                set: { value in store.updateGame { $0.hiddenFromLeaderboard = value } })
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 8) {
@@ -439,6 +445,16 @@ struct SettingsScreen: View {
                     ToggleRow(title: "Yorumunun etkisi", detail: "“12 kişiye yol gösterdin” gibi", isOn: $store.notifyImpact)
                     RowDivider()
                     ToggleRow(title: "Rozetler", detail: "Yeni rozet kazanınca", isOn: $store.notifyBadges)
+                }
+                .groupedCard()
+
+                SectionLabel(text: "TOPLULUK")
+                VStack(spacing: 0) {
+                    ToggleRow(title: "Tabloda görünme", detail: "Puanların sayılmaya devam eder, adın listelenmez.", isOn: hiddenBinding)
+                    RowDivider()
+                    NavRow(title: "Adil oyun kuralları", detail: "Neler sayılır, neler sayılmaz") {
+                        router.profilePath.append(.fairPlay)
+                    }
                 }
                 .groupedCard()
 

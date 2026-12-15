@@ -16,7 +16,7 @@ struct RootView: View {
         }
         .animation(.easeInOut(duration: 0.3), value: store.onboardingDone)
         .foregroundStyle(Theme.ink)
-        .tint(Theme.primary)
+        .tint(Theme.primaryText)
         .preferredColorScheme(store.appearance.colorScheme)
     }
 }
@@ -90,7 +90,7 @@ struct FullCoverView: View {
             }
         }
         .foregroundStyle(Theme.ink)
-        .tint(Theme.primary)
+        .tint(Theme.primaryText)
         .toastOverlay()
     }
 

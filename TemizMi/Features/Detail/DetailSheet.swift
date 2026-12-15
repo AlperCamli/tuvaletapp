@@ -23,7 +23,7 @@ struct DetailSheet: View {
         }
         .background(Theme.surface.ignoresSafeArea())
         .foregroundStyle(Theme.ink)
-        .tint(Theme.primary)
+        .tint(Theme.primaryText)
         .toastOverlay(bottomPadding: 96)
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)

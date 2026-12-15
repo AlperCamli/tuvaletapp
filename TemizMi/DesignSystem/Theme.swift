@@ -29,10 +29,12 @@ enum Theme {
     static let muted = Color(light: 0x4F6A6E, dark: 0x9DB7B9)
     static let line = Color(light: 0xD6E4E5, dark: 0x284446)
 
-    /// Ana renk: dolgu olarak kullanılır.
-    static let primary = Color(light: 0x1B3A8C, dark: 0x8EAEFC)
-    static let onPrimary = Color(light: 0xFFFFFF, dark: 0x0B1D4A)
-    /// Ana rengin metin ve ikonlarda kullanılan tonu.
+    /// Ana renk: düğme ve seçili öğe dolgusu. İki temada da aynı lacivert ailesinde kalır ve
+    /// üstündeki yazı hep beyazdır; koyu temada yalnızca zeminden ayrışacak kadar açılır.
+    /// (Beyaz yazıyla kontrast: açık 10,6:1, koyu 5,3:1; koyu zeminle dolgu kontrastı 3,2:1.)
+    static let primary = Color(light: 0x1B3A8C, dark: 0x3D63D6)
+    static let onPrimary = Color(light: 0xFFFFFF, dark: 0xFFFFFF)
+    /// Ana rengin metin, ikon ve bağlantılarda kullanılan tonu; koyu temada okunur kalması için açılır.
     static let primaryText = Color(light: 0x1B3A8C, dark: 0xA9C2FF)
 
     static let good = Color(light: 0x17855A, dark: 0x46C98A)
@@ -50,6 +52,15 @@ enum Theme {
     static let warnInk = Color(light: 0x7A4300, dark: 0xFFD38A)
     static let okBg = Color(light: 0xD7F1EA, dark: 0x0F3B33)
     static let okInk = Color(light: 0x0B5D4A, dark: 0x8FE3CC)
+
+    /// Çizimlerin (avatar, madalya, zincir) dış çizgisi; temadan bağımsızdır.
+    static let artInk = Color(light: 0x1D3438, dark: 0x1D3438)
+    /// Sifon zincirinin halkaları ve tutamağı.
+    static let chainLink = Color(light: 0x8A9EA0, dark: 0x8A9EA0)
+    static let chainHandle = Color(light: 0x1B3A8C, dark: 0x3D63D6)
+    /// Yenilemede kartların arkasında akan su.
+    static let waterBack = Color(light: 0x7CC6DC, dark: 0x7CC6DC)
+    static let waterFront = Color(light: 0x4FB3CF, dark: 0x4FB3CF)
 
     /// Harita pinlerinin çerçevesi.
     static let pinBorder = Color(light: 0xFFFFFF, dark: 0x13272A)

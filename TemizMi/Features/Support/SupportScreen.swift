@@ -51,7 +51,7 @@ private struct StoryIntro: View {
             .padding(20)
             .background(
                 LinearGradient(colors: [Theme.okBg, Theme.surface2], startPoint: .topLeading, endPoint: .bottomTrailing),
-                in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .riseIn(delay: 0.05)
 
             ForEach(chapters) { chapter in
@@ -60,7 +60,7 @@ private struct StoryIntro: View {
                         .font(.system(size: 19, weight: .bold))
                         .foregroundStyle(Theme.primaryText)
                         .frame(width: 46, height: 46)
-                        .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                        .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(chapter.title).font(.app(18, .extraBold))
@@ -331,7 +331,7 @@ struct SupportScreen: View {
                 .overlay {
                     if reached {
                         Image(systemName: "checkmark").font(.system(size: 12, weight: .heavy))
-                            .foregroundStyle(Color(red: 0.11, green: 0.2, blue: 0.22))
+                            .foregroundStyle(Theme.artInk)
                     }
                 }
                 .accessibilityHidden(true)

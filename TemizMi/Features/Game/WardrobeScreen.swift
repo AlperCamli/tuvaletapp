@@ -174,7 +174,7 @@ private struct ItemCell: View {
             HStack(spacing: 10) {
                 DrawingView(drawing: AvatarArt.scene(preview), decorative: true)
                     .frame(width: 58, height: 58)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .saturation(owned ? 1 : 0.2)
                     .opacity(owned ? 1 : 0.6)
                 VStack(alignment: .leading, spacing: 2) {

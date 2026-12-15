@@ -10,7 +10,6 @@ struct CommunityStack: View {
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: CommunityRoute.self) { route in
                     switch route {
-                    case .fairPlay: FairPlayScreen()
                     case .market: MarketScreen()
                     case .player(let entry): PlayerScreen(entry: entry)
                     }
@@ -34,11 +33,6 @@ struct LeaderboardScreen: View {
 
     private var isSearching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
 
-    private var hiddenBinding: Binding<Bool> {
-        Binding(get: { store.game.hiddenFromLeaderboard },
-                set: { value in store.updateGame { $0.hiddenFromLeaderboard = value } })
-    }
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
@@ -54,9 +48,12 @@ struct LeaderboardScreen: View {
             .padding(.horizontal, 14)
             .padding(.top, 12)
             .padding(.bottom, 20)
+            .pullProbe()
         }
         .scrollDismissesKeyboard(.immediately)
-        .background(Theme.bg)
+        .chainRefresh {
+            if isSearching { await search() } else { await load() }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !searchFocused {
                 VStack(alignment: .leading, spacing: 8) {
@@ -235,16 +232,6 @@ struct LeaderboardScreen: View {
                     .padding(.vertical, 30)
                 }
 
-                VStack(spacing: 0) {
-                    ToggleRow(title: "Tabloda görünme", detail: "Puanların sayılmaya devam eder, adın listelenmez.", isOn: hiddenBinding)
-                    RowDivider()
-                    NavRow(title: "Adil oyun kuralları", detail: "Neler sayılır, neler sayılmaz") {
-                        router.communityPath.append(.fairPlay)
-                    }
-                }
-                .groupedCard()
-                .padding(.top, 4)
-
                 if AppConfig.demoMode {
                     Text("Demo: tablodaki oyuncular uydurmadır.")
                         .font(.app(12))
@@ -270,7 +257,10 @@ struct LeaderboardScreen: View {
                 if !game.hasNickname {
                     ownMessage("Tabloda görünmek için bir takma ad seç.", button: "Takma ad seç") { nicknameOpen = true }
                 } else if game.hiddenFromLeaderboard {
-                    ownMessage("Tabloda gizlisin. Puanların sayılmaya devam ediyor.", button: nil) {}
+                    ownMessage("Tabloda gizlisin. Puanların sayılmaya devam ediyor.", button: "Ayarlar") {
+                        router.tab = .profile
+                        router.profilePath = [.settings]
+                    }
                 } else if tab == .supporters && game.tier == nil {
                     ownMessage("Destek olunca bu tabloda görünürsün. Sıralama tutara göre değildir.", button: "Destek ol") {
                         router.openSupport()
@@ -322,7 +312,7 @@ private struct LeaderboardRow: View {
                 Text(rank)
                     .font(.app(rank.count > 3 ? 12 : 15, .extraBold))
                     .monospacedDigit()
-                    .foregroundStyle(medal == nil ? Theme.muted : Color(red: 0.11, green: 0.2, blue: 0.22))
+                    .foregroundStyle(medal == nil ? Theme.muted : Theme.artInk)
                     .frame(minWidth: 30, minHeight: 30)
                     .background(medal == nil ? Color.clear : medalColor, in: Circle())
             }

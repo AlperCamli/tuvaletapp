@@ -84,7 +84,11 @@ Onaylanan "Oyunlaştırma planı"nın ön yüzü. Seviye ve XP yok; seri (su dam
 - **Rozetler:** 10 kategoride 46 rozet, 5 nadirlik kademesi, her kademenin ayrı biçimi ve kurdelesi.
 - **Adil oyun:** yalnızca konumu doğrulanmış puan sayılır; aynı yere günde 1, dakikada en fazla 2 puan.
 - **Zincirle yenileme:** liste en üstteyken aşağı çekilince zincir uzar; eşik aşılıp bırakılınca sifon çekilir,
-  su kartların arkasında yükselir ve liste yenilenir (prototip B7: 70 pt eşik, 64 pt boşluk, 1,5 sn).
+  su kartların arkasında yükselir ve liste yenilenir (prototip B7: 70 pt eşik, 64 pt boşluk, 1,5 sn). Liste ve Topluluk
+  sekmelerinde `.chainRefresh { }` ile eklenir; iOS 18+ kaydırma konumunu ve bırakma anını sistemden okur.
+- **Renk kuralı:** ana düğmeler iki temada da lacivert dolgu ve beyaz yazıdır (`Theme.primary`,
+  koyu temada yalnızca zeminden ayrışacak kadar açılır). Metin, ikon ve bağlantılar `Theme.primaryText`
+  kullanır. Ekranlarda sabit renk yazılmaz; hepsi `Theme` içindeki adlardan gelir.
 - **Animasyonlar:** onaylı HTML prototiplerindeki süre, gecikme ve eğrilerle aynıdır; her ara kare
   aralığı CSS'teki gibi kendi eğrisiyle ilerler (`Ease.frames`). Yükleme ruloları (B8, B9), boş
   durumlar (B5, B6), ilk puan izleri (B4) ve avatar tepkisi (A8) `Core/Art` içindedir.

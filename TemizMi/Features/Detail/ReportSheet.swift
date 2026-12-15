@@ -45,7 +45,7 @@ struct ReportSheet: View {
         }
         .background(Theme.surface.ignoresSafeArea())
         .foregroundStyle(Theme.ink)
-        .tint(Theme.primary)
+        .tint(Theme.primaryText)
         .presentationDetents([.fraction(0.62), .large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(28)
