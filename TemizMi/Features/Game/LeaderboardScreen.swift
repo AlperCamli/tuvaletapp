@@ -1,6 +1,25 @@
 import SwiftUI
 
-/// Liderlik tablosu: bu hafta, tüm zamanlar, şehrim ve destekçiler.
+/// Topluluk sekmesi: liderlik tablosu, oyuncu arama ve market.
+struct CommunityStack: View {
+    @EnvironmentObject private var router: Router
+
+    var body: some View {
+        NavigationStack(path: $router.communityPath) {
+            LeaderboardScreen()
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: CommunityRoute.self) { route in
+                    switch route {
+                    case .fairPlay: FairPlayScreen()
+                    case .market: MarketScreen()
+                    case .player(let entry): PlayerScreen(entry: entry)
+                    }
+                }
+        }
+    }
+}
+
+/// Liderlik tablosu: bu hafta, tüm zamanlar, şehrim ve destekçiler. Üstte oyuncu arama.
 struct LeaderboardScreen: View {
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var router: Router
@@ -8,6 +27,12 @@ struct LeaderboardScreen: View {
     @State private var page: LeaderboardPage?
     @State private var loading = true
     @State private var nicknameOpen = false
+    @State private var query = ""
+    @State private var results: [LeaderboardEntry]?
+    @State private var searching = false
+    @FocusState private var searchFocused: Bool
+
+    private var isSearching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
 
     private var hiddenBinding: Binding<Bool> {
         Binding(get: { store.game.hiddenFromLeaderboard },
@@ -17,6 +42,156 @@ struct LeaderboardScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                Text("Topluluk").font(.app(30, .extraBold)).accessibilityAddTraits(.isHeader)
+                searchField
+
+                if isSearching {
+                    searchResults
+                } else {
+                    board
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 12)
+            .padding(.bottom, 20)
+        }
+        .scrollDismissesKeyboard(.immediately)
+        .background(Theme.bg)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !searchFocused {
+                VStack(alignment: .leading, spacing: 8) {
+                    marketButton.padding(.leading, 14)
+                    ownRow
+                }
+            }
+        }
+        .task(id: "\(tab.rawValue)-\(store.game.total)-\(store.game.nickname)") { await load() }
+        .task(id: query) { await search() }
+        .sheet(isPresented: $nicknameOpen) {
+            NicknameSheet().presentationDetents([.medium, .large])
+        }
+    }
+
+    // MARK: Arama
+
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(Theme.muted)
+                .accessibilityHidden(true)
+            TextField("Oyuncu ara", text: $query)
+                .font(.app(16))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .focused($searchFocused)
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                    searchFocused = false
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 18))
+                        .foregroundStyle(Theme.muted)
+                        .frame(width: 40, height: 40)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Aramayı temizle")
+            }
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, query.isEmpty ? 14 : 4)
+        .frame(height: 48)
+        .background(Theme.surface, in: Capsule())
+        .overlay(Capsule().strokeBorder(searchFocused ? Theme.primary : Theme.line, lineWidth: searchFocused ? 2 : 1))
+    }
+
+    @ViewBuilder
+    private var searchResults: some View {
+        if let results, !results.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(Array(results.enumerated()), id: \.element.id) { index, entry in
+                    if index > 0 { RowDivider() }
+                    Button {
+                        searchFocused = false
+                        router.communityPath.append(.player(entry))
+                    } label: {
+                        LeaderboardRow(rank: nil, entry: entry, tab: .allTime, medal: nil)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .groupedCard()
+            .opacity(searching ? 0.5 : 1)
+        } else if searching || results == nil {
+            ProgressView().frame(maxWidth: .infinity).padding(.vertical, 40)
+        } else {
+            VStack(spacing: 8) {
+                Text("Bu adla oyuncu bulunamadı").font(.app(17, .bold))
+                Text(store.offline ? "Bağlantı gelince tekrar dene." : "Takma adın bir kısmını yazman yeterli.")
+                    .font(.app(14))
+                    .foregroundStyle(Theme.muted)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 30)
+        }
+    }
+
+    private func search() async {
+        let text = query.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else {
+            results = nil
+            searching = false
+            return
+        }
+        searching = true
+        // Her tuşta istek atmamak için kısa bekleme.
+        try? await Task.sleep(for: .milliseconds(250))
+        guard !Task.isCancelled else { return }
+        let found = await store.searchPlayers(text)
+        guard !Task.isCancelled else { return }
+        results = found ?? []
+        searching = false
+    }
+
+    // MARK: Market
+
+    /// Sol altta, daire biçiminde market düğmesi.
+    private var marketButton: some View {
+        Button {
+            router.communityPath.append(.market)
+        } label: {
+            Image(systemName: "bag.fill")
+                .font(.system(size: 24, weight: .bold))
+                .foregroundStyle(Theme.onPrimary)
+                .frame(width: 60, height: 60)
+                .background(Theme.primary, in: Circle())
+                .overlay(alignment: .topTrailing) {
+                    HStack(spacing: 2) {
+                        DropShape().fill(Theme.primaryText).frame(width: 8, height: 10)
+                        Text(Fmt.grouped(store.game.drops)).font(.app(11, .extraBold)).monospacedDigit()
+                    }
+                    .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 7)
+                    .frame(height: 20)
+                    .background(Theme.surface, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Theme.line))
+                    .offset(x: 18, y: -6)
+                }
+                .shadow(color: Theme.shadow, radius: 10, y: 5)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Market")
+        .accessibilityValue("\(store.game.drops) Damla")
+        .accessibilityHint("Damla ile eşya al")
+    }
+
+    // MARK: Tablo
+
+    @ViewBuilder
+    private var board: some View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(LeaderboardTab.allCases) { item in
@@ -37,7 +212,12 @@ struct LeaderboardScreen: View {
                     VStack(spacing: 0) {
                         ForEach(Array(page.top.enumerated()), id: \.element.id) { index, entry in
                             if index > 0 { RowDivider() }
-                            LeaderboardRow(rank: "\(index + 1)", entry: entry, tab: tab, medal: index < 3 ? index : nil)
+                            Button {
+                                router.communityPath.append(.player(entry))
+                            } label: {
+                                LeaderboardRow(rank: "\(index + 1)", entry: entry, tab: tab, medal: index < 3 ? index : nil)
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                     .groupedCard()
@@ -59,7 +239,7 @@ struct LeaderboardScreen: View {
                     ToggleRow(title: "Tabloda görünme", detail: "Puanların sayılmaya devam eder, adın listelenmez.", isOn: hiddenBinding)
                     RowDivider()
                     NavRow(title: "Adil oyun kuralları", detail: "Neler sayılır, neler sayılmaz") {
-                        router.profilePath.append(.fairPlay)
+                        router.communityPath.append(.fairPlay)
                     }
                 }
                 .groupedCard()
@@ -70,19 +250,6 @@ struct LeaderboardScreen: View {
                         .font(.app(12))
                         .foregroundStyle(Theme.muted)
                 }
-            }
-            .padding(.horizontal, 14)
-            .padding(.top, 4)
-            .padding(.bottom, 20)
-        }
-        .background(Theme.bg)
-        .safeAreaInset(edge: .bottom, spacing: 0) { ownRow }
-        .navigationTitle("Liderlik tablosu")
-        .navigationBarTitleDisplayMode(.large)
-        .task(id: "\(tab.rawValue)-\(store.game.total)-\(store.game.nickname)") { await load() }
-        .sheet(isPresented: $nicknameOpen) {
-            NicknameSheet().presentationDetents([.medium, .large])
-        }
     }
 
     private func load() async {
@@ -106,7 +273,7 @@ struct LeaderboardScreen: View {
                     ownMessage("Tabloda gizlisin. Puanların sayılmaya devam ediyor.", button: nil) {}
                 } else if tab == .supporters && game.tier == nil {
                     ownMessage("Destek olunca bu tabloda görünürsün. Sıralama tutara göre değildir.", button: "Destek ol") {
-                        router.profilePath.append(.support)
+                        router.openSupport()
                     }
                 } else if let page {
                     LeaderboardRow(rank: Fmt.grouped(page.myRank), entry: page.me, tab: tab, medal: nil)
@@ -132,7 +299,8 @@ struct LeaderboardScreen: View {
 }
 
 private struct LeaderboardRow: View {
-    let rank: String
+    /// Arama sonuçlarında sıra gösterilmez.
+    let rank: String?
     let entry: LeaderboardEntry
     let tab: LeaderboardTab
     /// İlk üç için 0, 1, 2.
@@ -150,12 +318,14 @@ private struct LeaderboardRow: View {
         let value = entry.value(for: tab)
 
         HStack(spacing: 10) {
-            Text(rank)
-                .font(.app(rank.count > 3 ? 12 : 15, .extraBold))
-                .monospacedDigit()
-                .foregroundStyle(medal == nil ? Theme.muted : Color(red: 0.11, green: 0.2, blue: 0.22))
-                .frame(minWidth: 30, minHeight: 30)
-                .background(medal == nil ? Color.clear : medalColor, in: Circle())
+            if let rank {
+                Text(rank)
+                    .font(.app(rank.count > 3 ? 12 : 15, .extraBold))
+                    .monospacedDigit()
+                    .foregroundStyle(medal == nil ? Theme.muted : Color(red: 0.11, green: 0.2, blue: 0.22))
+                    .frame(minWidth: 30, minHeight: 30)
+                    .background(medal == nil ? Color.clear : medalColor, in: Circle())
+            }
             AvatarHeadView(look: entry.look, size: 42)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
@@ -184,7 +354,8 @@ private struct LeaderboardRow: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(rank). sıra, \(entry.nickname), \(value.0) \(value.1)")
+        .contentShape(Rectangle())
+        .accessibilityLabel((rank.map { "\($0). sıra, " } ?? "") + "\(entry.nickname), \(value.0) \(value.1)")
     }
 }
 

@@ -38,6 +38,19 @@ final class ArtDump: XCTestCase {
             ("streak", .streak(days: 7)), ("total", .total(count: 50, giftName: "Temalı tuvalet")),
             ("thanks", .supporterThanks(tier: .gumus, look: looks[1])),
         ]
+        if ProcessInfo.processInfo.environment["TEMIZMI_ART_DENSE"] != nil {
+            // Sık kareler: animasyonun akışını denetlemek için.
+            for (name, m) in moments {
+                for i in 0..<10 {
+                    let t = m.duration * Double(i + 1) / 10
+                    try write("d-\(name)-\(i)", m.frame(at: t, theme: .light))
+                    if ["flush", "bubbles", "drop", "streak"].contains(name) {
+                        try write("k-\(name)-\(i)", m.frame(at: t, theme: .dark))
+                    }
+                }
+            }
+            return
+        }
         for (name, m) in moments {
             for (i, f) in [0.25, 0.5, 0.75, 1.0].enumerated() {
                 try write("m-\(name)-\(i)", m.frame(at: m.duration * f, theme: name == "stamp" ? .dark : .light))

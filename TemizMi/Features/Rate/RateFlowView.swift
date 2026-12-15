@@ -409,6 +409,19 @@ struct ThanksView: View {
                 }
                 .riseIn(delay: 0.22)
 
+                if outcome.dropsEarned > 0 {
+                    HStack(spacing: 6) {
+                        DropShape().fill(Theme.okInk).frame(width: 10, height: 13).accessibilityHidden(true)
+                        Text("+\(outcome.dropsEarned) Damla · markette harcayabilirsin")
+                            .font(.app(13, .bold))
+                            .foregroundStyle(Theme.okInk)
+                    }
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 32)
+                    .background(Theme.okBg, in: Capsule())
+                    .riseIn(delay: 0.26)
+                }
+
                 ForEach(outcome.newBadges, id: \.self) { key in
                     if let badge = GameCatalog.badge(key) {
                         badgeCard(badge, waiting: outcome.waiting.contains(key))

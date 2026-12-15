@@ -11,11 +11,8 @@ struct ProfileStack: View {
                     switch route {
                     case .notifications: NotificationsScreen()
                     case .settings: SettingsScreen()
-                    case .support: SupportScreen()
                     case .badges: BadgesScreen()
                     case .wardrobe: WardrobeScreen()
-                    case .leaderboard: LeaderboardScreen()
-                    case .fairPlay: FairPlayScreen()
                     }
                 }
         }
@@ -51,8 +48,8 @@ struct ProfileHome: View {
                         router.profilePath.append(.wardrobe)
                     }
                     RowDivider()
-                    NavRow(title: "Liderlik tablosu", detail: "Bu hafta, tüm zamanlar, şehrim, destekçiler") {
-                        router.profilePath.append(.leaderboard)
+                    NavRow(title: "Topluluk ve market", detail: "Liderlik tablosu, oyuncu arama, \(store.game.drops) Damla") {
+                        router.dismissAll(to: .community)
                     }
                     RowDivider()
                     NavRow(title: "Bildirimler", action: { router.profilePath.append(.notifications) }) {
@@ -311,7 +308,7 @@ struct ProfileHome: View {
                     .foregroundStyle(Theme.muted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button("Destek ol") { router.profilePath.append(.support) }
+            Button("Destek ol") { router.openSupport() }
                 .buttonStyle(.app(.primary, compact: true, fullWidth: false))
         }
         .card()
@@ -460,7 +457,7 @@ struct SettingsScreen: View {
 
                 SectionLabel(text: "HAKKINDA")
                 NavRow(title: "Destek ol", detail: "Gönüllü bir proje. Bağışlar sunucu masraflarını karşılıyor.") {
-                    router.profilePath.append(.support)
+                    router.openSupport()
                 }
                 .groupedCard()
 

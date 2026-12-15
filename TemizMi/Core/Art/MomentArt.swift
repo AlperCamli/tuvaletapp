@@ -568,8 +568,8 @@ enum MomentArt {
         }
         var supporter = look
         supporter.items.back = tier.capeKey
-        popIn(s, t, 2.0, 0.5, 46, 300) { g in
-            g.G(Affine.translate(46, 334 - 75 * 0.36).scaled(0.36)) { AvatarArt.animal($0, supporter, 0, 0, .happy) }
+        popIn(s, t, 2.0, 0.5, 50, 300) { g in
+            g.G(Affine.translate(50, 332 - 75 * 0.6).scaled(0.6)) { AvatarArt.animal($0, supporter, 0, 0, .wow) }
         }
     }
 }

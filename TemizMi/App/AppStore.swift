@@ -368,6 +368,31 @@ final class AppStore: ObservableObject {
         return outcome
     }
 
+    func searchPlayers(_ query: String) async -> [LeaderboardEntry]? {
+        guard !offline else { return nil }
+        return try? await service.searchPlayers(query)
+    }
+
+    /// Marketten Damla ile eşya alır ve takar.
+    @discardableResult
+    func buy(_ item: ItemDef) -> Bool {
+        guard let price = game.price(of: item), game.buy(item) else { return false }
+        if !game.isWearing(item) { game.toggle(item) }
+        syncProfile()
+        Task { try? await service.registerMarketPurchase(key: item.id, price: price) }
+        return true
+    }
+
+    @discardableResult
+    func buyPattern(_ key: String) -> Bool {
+        let animal = game.look.animal
+        guard game.buyPattern(key, for: animal) else { return false }
+        game.look.pattern = key
+        syncProfile()
+        Task { try? await service.registerMarketPurchase(key: "\(animal.rawValue):\(key)", price: GameCatalog.patternPrice) }
+        return true
+    }
+
     func leaderboard(_ tab: LeaderboardTab) async -> LeaderboardPage? {
         guard !offline, let entries = try? await service.fetchLeaderboard() else { return nil }
         let me = game.leaderboardEntry(city: MockData.city, now: Date())

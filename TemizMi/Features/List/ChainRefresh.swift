@@ -1,60 +1,56 @@
 import SwiftUI
 
-/// Sifon zinciri: aşağı çekip bırakınca liste yenilenir.
+/// Sifon zinciri: liste aşağı çekildikçe uzar, eşik aşılınca tutamak dolar; bırakınca sifon çekilir.
 struct ChainPull: View {
+    /// Aşağı çekilen mesafe.
+    let pull: CGFloat
+    let threshold: CGFloat
+    let armed: Bool
     let isRefreshing: Bool
-    let onPull: () -> Void
-
-    @State private var pull: CGFloat = 0
-    @State private var armed = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private let rest: CGFloat = 18
-    private let maxPull: CGFloat = 64
-    private let threshold: CGFloat = 40
 
     var body: some View {
-        VStack(spacing: 0) {
-            ChainLine()
-                .stroke(Theme.muted, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [0.1, 7]))
-                .frame(width: 3, height: rest + pull)
-            Circle()
-                .fill(armed || isRefreshing ? Theme.primary : Theme.surface)
-                .frame(width: 22, height: 22)
-                .overlay(Circle().strokeBorder(armed || isRefreshing ? Theme.primary : Theme.muted, lineWidth: 2.5))
-                .overlay {
-                    if isRefreshing {
-                        ProgressView().controlSize(.mini).tint(Theme.onPrimary)
-                    }
-                }
+        ZStack(alignment: .top) {
+            if isRefreshing {
+                FlushIndicator()
+                    .transition(.scale(scale: 0.6, anchor: .top).combined(with: .opacity))
+            } else if pull > 2 {
+                chain
+            }
         }
-        .frame(width: 48, height: rest + 22 + maxPull, alignment: .top)
-        .contentShape(Rectangle())
-        .gesture(
-            DragGesture(minimumDistance: 2)
-                .onChanged { value in
-                    guard !isRefreshing else { return }
-                    // Sona yaklaştıkça zincir sertleşir.
-                    let raw = max(0, value.translation.height)
-                    pull = min(maxPull, raw * 0.75)
-                    let nowArmed = pull >= threshold
-                    if nowArmed != armed {
-                        armed = nowArmed
-                        UIImpactFeedbackGenerator(style: nowArmed ? .rigid : .light).impactOccurred()
-                    }
-                }
-                .onEnded { _ in
-                    let fire = armed
-                    armed = false
-                    withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.45)) { pull = 0 }
-                    if fire { onPull() }
-                }
-        )
-        .accessibilityElement()
-        .accessibilityLabel("Zincir")
-        .accessibilityHint("Listeyi yenilemek için çift dokun")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { if !isRefreshing { onPull() } }
+        .frame(maxWidth: .infinity)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var chain: some View {
+        let length = max(0, min(pull, threshold * 1.5) - 30)
+        let progress = min(1, pull / threshold)
+
+        return VStack(spacing: 0) {
+            ChainLine()
+                .stroke(Theme.muted, style: StrokeStyle(lineWidth: 3.5, lineCap: .round, dash: [0.1, 7.5]))
+                .frame(width: 4, height: length)
+            ZStack {
+                Circle().fill(Theme.surface)
+                Circle().trim(from: 0, to: progress)
+                    .stroke(Theme.primary, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .padding(2)
+                Circle().fill(armed ? Theme.primary : Theme.surface2).padding(7)
+                DropShape()
+                    .fill(armed ? Theme.onPrimary : Theme.primaryText)
+                    .frame(width: 9, height: 12)
+            }
+            .frame(width: 30, height: 30)
+            .scaleEffect(armed ? 1.18 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.5), value: armed)
+            Text(armed ? "Bırak, sifonu çek" : "Yenilemek için çek")
+                .font(.app(12, .bold))
+                .foregroundStyle(armed ? Theme.primaryText : Theme.muted)
+                .padding(.top, 4)
+                .opacity(pull > 44 ? 1 : 0)
+        }
+        .opacity(Double(min(1, pull / 24)))
     }
 }
 
@@ -67,10 +63,54 @@ private struct ChainLine: Shape {
     }
 }
 
+/// Yenileme sürerken görünen küçük sifon: klozetin içinde dönen su.
+private struct FlushIndicator: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(spacing: 4) {
+            ZStack {
+                Circle().fill(Theme.surface)
+                Circle().fill(WaterFlow.tint.opacity(0.55)).padding(5)
+                if reduceMotion {
+                    swirl(angle: 0)
+                } else {
+                    TimelineView(.animation) { timeline in
+                        swirl(angle: timeline.date.timeIntervalSinceReferenceDate * 420)
+                    }
+                }
+                Circle().strokeBorder(Theme.muted, lineWidth: 2.5)
+            }
+            .frame(width: 44, height: 44)
+            Text("Sifon çekildi, yenileniyor…")
+                .font(.app(12, .bold))
+                .foregroundStyle(Theme.primaryText)
+        }
+        .padding(.top, 6)
+    }
+
+    private func swirl(angle: Double) -> some View {
+        ZStack {
+            ForEach(0..<3, id: \.self) { i in
+                Circle()
+                    .trim(from: 0, to: 0.22)
+                    .stroke(Theme.primary, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .padding(CGFloat(9 + i * 5))
+                    .rotationEffect(.degrees(angle * (1 + Double(i) * 0.35) + Double(i) * 120))
+            }
+            Circle().fill(Theme.primary).frame(width: 5, height: 5)
+        }
+    }
+}
+
 /// Kartların arkasında yükselip çekilen su.
 struct WaterFlow: View {
     /// 0: boş, 1: dolu.
     var level: CGFloat
+    /// Renk yoğunluğu: arka planda 1, kartların üstündeki perdede daha düşük.
+    var strength: Double = 1
+
+    static let tint = Color(light: 0x7FC4D6, dark: 0x2C7F93)
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -79,15 +119,15 @@ struct WaterFlow: View {
             if level <= 0.001 {
                 Color.clear
             } else if reduceMotion {
-                Theme.primary.opacity(0.10 * level)
+                Self.tint.opacity(0.4 * strength * level)
             } else {
                 TimelineView(.animation) { timeline in
-                    let phase = timeline.date.timeIntervalSinceReferenceDate * 2.4
+                    let phase = timeline.date.timeIntervalSinceReferenceDate * 2.6
                     ZStack {
-                        WaveShape(level: level, phase: phase, amplitude: 9)
-                            .fill(Theme.primary.opacity(0.10))
-                        WaveShape(level: level * 0.94, phase: phase * 1.3 + 2, amplitude: 6)
-                            .fill(Theme.primary.opacity(0.12))
+                        WaveShape(level: level, phase: phase, amplitude: 12)
+                            .fill(Self.tint.opacity(0.45 * strength))
+                        WaveShape(level: level * 0.93, phase: phase * 1.35 + 2, amplitude: 8)
+                            .fill(Self.tint.opacity(0.55 * strength))
                     }
                 }
             }

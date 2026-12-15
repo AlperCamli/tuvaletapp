@@ -194,7 +194,7 @@ struct ItemDef: Identifiable, Hashable, Sendable {
         case .start: return "Başlangıçta var"
         case .badge(let key): return "Rozet: " + (GameCatalog.badge(key)?.name ?? key)
         case .total(let n): return "Toplam \(n) puan"
-        case .shop: return "Dükkan: yakında"
+        case .shop: return "Market: \(GameCatalog.shopPrices[id] ?? 0) Damla"
         case .supporter(let tier): return "Destekçi: " + tier.name
         }
     }
@@ -312,6 +312,26 @@ enum GameCatalog {
     static func badge(_ key: String) -> BadgeDef? { badgeIndex[key] }
     static func item(_ key: String) -> ItemDef? { itemIndex[key] }
     static func items(in slot: ItemSlot) -> [ItemDef] { items.filter { $0.slot == slot } }
+
+    /// Markette Damla ile satılan eşyalar ve fiyatları.
+    static let shopPrices: [String: Int] = ["bere": 150, "papyon": 150, "saksi": 150, "yuvarlak": 450]
+    static var shopItems: [ItemDef] { items.filter { $0.source == .shop } }
+    /// Kilitli bir desenin market fiyatı.
+    static let patternPrice = 250
+    /// Sayılan her puanın kazandırdığı Damla; günde en fazla `dropRatingCap` puan için.
+    static let dropsPerRating = 10
+    static let dropRatingCap = 5
+    static let dropsPerReport = 3
+    static let dropReportCap = 5
+    /// Her 7 günlük seri diliminde verilen ek Damla.
+    static let dropsPerStreakWeek = 50
+    static let marketRules: [String] = [
+        "Damla yalnızca uygulamada kazanılır: sayılan her puan \(dropsPerRating), her durum bildirimi \(dropsPerReport) Damla; günde en fazla \(dropRatingCap) puan ve \(dropReportCap) bildirim için.",
+        "Serin her 7 günde bir \(dropsPerStreakWeek) Damla ekler.",
+        "Damla parayla satılmaz, alınmaz, aktarılmaz.",
+        "Rozet ve destekçi eşyaları satın alınamaz. Rastgele kutu yok, ne aldığını görürsün.",
+        "Eşyalar kozmetiktir; görünürlükte ya da sıralamada avantaj vermez.",
+    ]
 
     /// Seri anının oynadığı günler.
     static let streakMilestones = [3, 7, 14, 30, 50, 100]

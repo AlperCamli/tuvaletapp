@@ -1,6 +1,105 @@
 import SwiftUI
 
-/// Destek ol: App Store uygulama içi satın almayla destek, kademeler ve teşekkür.
+/// Destek sekmesi.
+struct SupportStack: View {
+    var body: some View {
+        NavigationStack {
+            SupportScreen()
+                .toolbar(.hidden, for: .navigationBar)
+        }
+    }
+}
+
+/// Projeyi anlatan sunuş. İçerik geçici; ileride ayrıntılandırılacak.
+private struct StoryIntro: View {
+    @EnvironmentObject private var store: AppStore
+
+    private struct Chapter: Identifiable {
+        let id: Int
+        let icon: String
+        let title: String
+        let text: String
+    }
+
+    private let chapters: [Chapter] = [
+        Chapter(id: 0, icon: "book.closed", title: "Hikâyemiz",
+                text: "Her şey basit bir soruyla başladı: “Yakında temiz bir tuvalet var mı?” Şehirde bu sorunun cevabını bilen tek kişi, oradan az önce çıkandır. Biz de o kişiyi sonrakiyle buluşturmak istedik."),
+        Chapter(id: 1, icon: "map", title: "Proje",
+                text: "Temiz mi?, yakındaki tuvaletleri az önce kullananların puanıyla gösteren gönüllü bir harita. Puanlar yerinde verilir, canlı durumlar birkaç saatte kendiliğinden kalkar. Reklam yok, verini satmıyoruz."),
+        Chapter(id: 2, icon: "sparkles", title: "Amacımız",
+                text: "Temiz ve erişilebilir tuvalet herkesin hakkı. Ebeveynler, yaşlılar, engelliler, yolda olan herkes nereye gideceğini önceden bilsin; iyi bakılan yerler de hak ettiği ilgiyi görsün istiyoruz."),
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top) {
+                    LogoMark(size: 60)
+                    Spacer()
+                    DrawingView(drawing: AvatarArt.figure(store.game.look), decorative: true)
+                        .frame(width: 96, height: 108)
+                }
+                Text("Pırıl pırıl, herkes için")
+                    .font(.app(30, .extraBold))
+                    .foregroundStyle(Theme.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Temiz mi? gönüllülerin yaptığı, topluluğun yaşattığı bir proje.")
+                    .font(.app(16))
+                    .foregroundStyle(Theme.muted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(20)
+            .background(
+                LinearGradient(colors: [Theme.okBg, Theme.surface2], startPoint: .topLeading, endPoint: .bottomTrailing),
+                in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .riseIn(delay: 0.05)
+
+            ForEach(chapters) { chapter in
+                HStack(alignment: .top, spacing: 14) {
+                    Image(systemName: chapter.icon)
+                        .font(.system(size: 19, weight: .bold))
+                        .foregroundStyle(Theme.primaryText)
+                        .frame(width: 46, height: 46)
+                        .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(chapter.title).font(.app(18, .extraBold))
+                        Text(chapter.text).font(.app(15)).foregroundStyle(Theme.muted)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .card(padding: 16)
+                .riseIn(delay: 0.15 + Double(chapter.id) * 0.1)
+                .accessibilityElement(children: .combine)
+            }
+
+            HStack(spacing: 8) {
+                fact("\(store.support.backers)", "destekçi")
+                fact("0", "reklam")
+                fact("%100", "gönüllü")
+            }
+            .riseIn(delay: 0.45)
+
+            if AppConfig.demoMode {
+                Text("Bu bölümün metni geçici; ileride ayrıntılandırılacak.")
+                    .font(.app(12))
+                    .foregroundStyle(Theme.muted)
+            }
+        }
+    }
+
+    private func fact(_ value: String, _ label: String) -> some View {
+        VStack(spacing: 2) {
+            Text(value).font(.app(22, .extraBold)).foregroundStyle(Theme.primaryText).monospacedDigit()
+            Text(label).font(.app(12)).foregroundStyle(Theme.muted)
+        }
+        .frame(maxWidth: .infinity, minHeight: 56)
+        .card(padding: 10)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Destek ol: projenin sunuşu, App Store uygulama içi satın almayla destek, kademeler ve teşekkür.
 struct SupportScreen: View {
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var router: Router
@@ -23,22 +122,17 @@ struct SupportScreen: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                StoryIntro()
+
+                SectionTitle(text: "Destek ol", size: 22).padding(.top, 10)
                 VStack(alignment: .leading, spacing: 10) {
-                    Image(systemName: "heart")
-                        .font(.system(size: 24, weight: .bold))
-                        .foregroundStyle(Theme.onPrimary)
-                        .frame(width: 52, height: 52)
-                        .background(Theme.primary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .accessibilityHidden(true)
-                    Text("Temiz mi? gönüllülerin projesi").font(.app(20, .extraBold))
-                    Text("Uygulamayı boş zamanlarında çalışan gönüllüler yapıyor. Reklam yok, verini satmıyoruz. Sunucu ve harita masraflarını destekçiler karşılıyor.")
+                    Text("Sunucu ve harita masraflarını destekçiler karşılıyor.")
                         .font(.app(14))
                         .foregroundStyle(Theme.muted)
                     goalProgress(summary, supporter: game.tier != nil)
-                        .padding(.top, 4)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .card(padding: 18)
+                .card(padding: 16)
 
                 tierStatus(game)
 
@@ -120,16 +214,15 @@ struct SupportScreen: View {
                 .groupedCard()
             }
             .padding(.horizontal, 14)
+            .padding(.top, 12)
             .padding(.bottom, 28)
         }
         .background(Theme.bg)
-        .navigationTitle("Destek ol")
-        .navigationBarTitleDisplayMode(.large)
         .task { await purchaser.loadProducts() }
         .fullScreenCover(item: $thanks) { info in
             SupporterThanksView(outcome: info.outcome, option: info.option, shareText: shareText) {
                 thanks = nil
-                router.profilePath = []
+                router.dismissAll(to: .profile)
             }
         }
     }

@@ -44,7 +44,7 @@ struct WardrobeScreen: View {
                                 if open {
                                     store.updateGame { $0.look.pattern = option.key }
                                 } else {
-                                    store.showToast("Bu desen toplam \(GameCatalog.allPatternsTotal) puanla açılır.")
+                                    store.showToast("Bu desen toplam \(GameCatalog.allPatternsTotal) puanla açılır ya da marketten \(GameCatalog.patternPrice) Damla’ya alınır.")
                                 }
                             }
                             .accessibilityHint(open ? "" : "Kilitli")
@@ -102,7 +102,7 @@ struct WardrobeScreen: View {
 
     private func tap(_ item: ItemDef) {
         guard store.game.owns(item) else {
-            store.showToast("Kilitli · \(item.sourceText)")
+            store.showToast(item.source == .shop ? "\(item.sourceText). Topluluk sekmesindeki marketten alabilirsin." : "Kilitli · \(item.sourceText)")
             return
         }
         UISelectionFeedbackGenerator().selectionChanged()

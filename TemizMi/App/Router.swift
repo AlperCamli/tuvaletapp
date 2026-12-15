@@ -1,12 +1,17 @@
 import SwiftUI
 
 enum AppTab: Hashable {
-    case map, list, profile
+    case map, list, community, support, profile
 }
 
 enum ProfileRoute: Hashable {
-    case notifications, settings, support
-    case badges, wardrobe, leaderboard, fairPlay
+    case notifications, settings, badges, wardrobe
+}
+
+/// Topluluk sekmesinde açılan sayfalar.
+enum CommunityRoute: Hashable {
+    case fairPlay, market
+    case player(LeaderboardEntry)
 }
 
 struct PlaceRef: Identifiable, Hashable {
@@ -31,6 +36,7 @@ enum FullCover: Identifiable, Hashable {
 final class Router: ObservableObject {
     @Published var tab: AppTab = .map
     @Published var profilePath: [ProfileRoute] = []
+    @Published var communityPath: [CommunityRoute] = []
     /// Açık tuvalet sayfası (sheet).
     @Published var detail: PlaceRef?
     /// Tuvalet sayfasının üstünde açılan tam ekran akış.
@@ -43,7 +49,7 @@ final class Router: ObservableObject {
     @Published var bannerPlaceID: String?
 
     var showsTabBar: Bool {
-        !searchOpen && !(tab == .profile && !profilePath.isEmpty)
+        !searchOpen && !(tab == .profile && !profilePath.isEmpty) && !(tab == .community && !communityPath.isEmpty)
     }
 
     func openPlace(_ id: String) {
@@ -86,7 +92,17 @@ final class Router: ObservableObject {
         if let tab {
             self.tab = tab
             profilePath = []
+            communityPath = []
         }
+    }
+
+    func openSupport() {
+        tab = .support
+    }
+
+    func openMarket() {
+        tab = .community
+        communityPath = [.market]
     }
 
     func showBanner(for id: String) {

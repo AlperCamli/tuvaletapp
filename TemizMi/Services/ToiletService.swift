@@ -19,6 +19,10 @@ protocol ToiletService: Sendable {
     /// Liderlik tablosundaki oyuncular. Sıralama ve kullanıcının kendi sırası `Leaderboard.page` ile hesaplanır;
     /// gerçek sunucu sıralı sayfayı ve kullanıcının sırasını doğrudan döndürebilir.
     func fetchLeaderboard() async throws -> [LeaderboardEntry]
+    /// Takma ada göre oyuncu arama.
+    func searchPlayers(_ query: String) async throws -> [LeaderboardEntry]
+    /// Market alışverişini sunucuya bildirir. `key` eşya anahtarı ya da "hayvan:desen".
+    func registerMarketPurchase(key: String, price: Int) async throws
     /// Takma ad boşta mı (benzersizlik ve küfür filtresi sunucuda denetlenir).
     func isNicknameAvailable(_ name: String) async throws -> Bool
     /// Takma ad, avatar görünüşü ve tabloda görünme tercihi.
@@ -57,6 +61,15 @@ struct MockToiletService: ToiletService {
     func fetchLeaderboard() async throws -> [LeaderboardEntry] {
         try await Task.sleep(for: latency)
         return MockData.leaderboard
+    }
+
+    func searchPlayers(_ query: String) async throws -> [LeaderboardEntry] {
+        try await Task.sleep(for: latency)
+        return Leaderboard.search(MockData.leaderboard + MockData.otherPlayers, query: query)
+    }
+
+    func registerMarketPurchase(key: String, price: Int) async throws {
+        try await Task.sleep(for: latency)
     }
 
     func isNicknameAvailable(_ name: String) async throws -> Bool {

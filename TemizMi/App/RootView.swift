@@ -32,6 +32,8 @@ struct MainView: View {
                 switch router.tab {
                 case .map: MapScreen()
                 case .list: ListScreen()
+                case .community: CommunityStack()
+                case .support: SupportStack()
                 case .profile: ProfileStack()
                 }
             }
@@ -108,6 +110,8 @@ struct TabBar: View {
     private let items: [(tab: AppTab, title: String, icon: String)] = [
         (.map, "Harita", "map"),
         (.list, "Liste", "list.bullet"),
+        (.community, "Topluluk", "trophy"),
+        (.support, "Destek", "heart"),
         (.profile, "Profil", "person"),
     ]
 
@@ -121,9 +125,9 @@ struct TabBar: View {
                     VStack(spacing: 2) {
                         Image(systemName: item.icon)
                             .font(.system(size: 18, weight: .semibold))
-                            .frame(width: 52, height: 30)
+                            .frame(width: 46, height: 30)
                             .background(isOn ? Theme.surface2 : .clear, in: Capsule())
-                        Text(item.title).font(.app(12, .bold))
+                        Text(item.title).font(.app(11, .bold)).lineLimit(1).minimumScaleFactor(0.8)
                     }
                     .foregroundStyle(isOn ? Theme.primaryText : Theme.muted)
                     .frame(maxWidth: .infinity, minHeight: 52)
@@ -133,7 +137,7 @@ struct TabBar: View {
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 6)
         .padding(.top, 6)
         .padding(.bottom, 2)
         .background(alignment: .top) {

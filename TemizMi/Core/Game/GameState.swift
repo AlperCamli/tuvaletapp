@@ -70,6 +70,8 @@ struct RatingOutcome: Equatable, Sendable {
     /// Sığmayan, profilde “yeni” işaretiyle bekleyen rozetler.
     var waiting: [String]
     var newBadges: [String]
+    /// Bu puanla kazanılan Damla.
+    var dropsEarned = 0
 }
 
 struct SupportOutcome: Equatable, Sendable {
@@ -113,6 +115,14 @@ struct GameState: Codable, Equatable, Sendable {
     var avatarTaps = 0
     /// Sunucudan gelen: puanlarının yol gösterdiği kişi sayısı.
     var guided = 0
+
+    /// Uygulama içi para: yalnızca kozmetik eşya ve desen alır.
+    var drops = 0
+    var purchasedItems: [String] = []
+    /// "hayvan:desen" anahtarları.
+    var purchasedPatterns: [String] = []
+    var reportDayKey = ""
+    var reportsToday = 0
 
     var supportCount = 0
     var hearts = 0
@@ -162,7 +172,7 @@ struct GameState: Codable, Equatable, Sendable {
         case .start: return true
         case .badge(let key): return has(key)
         case .total(let n): return total >= n
-        case .shop: return false
+        case .shop: return purchasedItems.contains(item.id)
         case .supporter(let t): return (tier ?? .bronz) >= t && tier != nil
         }
     }
@@ -172,7 +182,34 @@ struct GameState: Codable, Equatable, Sendable {
     /// Her hayvanın ilk iki deseni ücretsiz; diğerleri 300 toplam puanla açılır.
     func patternUnlocked(_ key: String, for animal: AvatarAnimal) -> Bool {
         guard let index = animal.patterns.firstIndex(where: { $0.key == key }) else { return false }
-        return index < 2 || total >= GameCatalog.allPatternsTotal
+        return index < 2 || total >= GameCatalog.allPatternsTotal || purchasedPatterns.contains("\(animal.rawValue):\(key)")
+    }
+
+    // MARK: Market
+
+    func price(of item: ItemDef) -> Int? { item.source == .shop ? GameCatalog.shopPrices[item.id] : nil }
+
+    func canBuy(_ item: ItemDef) -> Bool {
+        guard let price = price(of: item) else { return false }
+        return !owns(item) && drops >= price
+    }
+
+    /// Eşyayı Damla ile alır. Alınamadıysa `false`.
+    @discardableResult
+    mutating func buy(_ item: ItemDef) -> Bool {
+        guard canBuy(item), let price = price(of: item) else { return false }
+        drops -= price
+        purchasedItems.append(item.id)
+        return true
+    }
+
+    @discardableResult
+    mutating func buyPattern(_ key: String, for animal: AvatarAnimal) -> Bool {
+        guard animal.patterns.contains(where: { $0.key == key }), !patternUnlocked(key, for: animal),
+              drops >= GameCatalog.patternPrice else { return false }
+        drops -= GameCatalog.patternPrice
+        purchasedPatterns.append("\(animal.rawValue):\(key)")
+        return true
     }
 
     func weekCount(now: Date, calendar: Calendar = GameRules.calendar) -> Int {
@@ -276,7 +313,7 @@ struct GameState: Codable, Equatable, Sendable {
 
         guard reason == nil else {
             let main = GameRules.mainAnimation(score: e.score, firstToday: false, totalAfter: 1, todayCountAfter: todayPlaces.count + 1)
-            return RatingOutcome(counted: false, notCountedReason: reason, main: main, extras: [], waiting: [], newBadges: [])
+            return RatingOutcome(counted: false, notCountedReason: reason, main: main, extras: [], waiting: [], newBadges: [], dropsEarned: 0)
         }
 
         let firstToday = (dayCounts[key] ?? 0) == 0
@@ -286,6 +323,8 @@ struct GameState: Codable, Equatable, Sendable {
         total += 1
         dayCounts[key, default: 0] += 1
         bestDayCount = max(bestDayCount, todayPlaces.count)
+        // Damla, verilen puanın değerinden bağımsızdır: 1 de 5 de aynı.
+        var gained = todayPlaces.count <= GameCatalog.dropRatingCap ? GameCatalog.dropsPerRating : 0
 
         var milestones: [Milestone] = []
         if firstToday {
@@ -298,6 +337,7 @@ struct GameState: Codable, Equatable, Sendable {
             lastRatingDay = key
             longestStreak = max(longestStreak, streak)
             if GameCatalog.streakMilestones.contains(streak) { milestones.append(.streak(days: streak)) }
+            if streak % 7 == 0 { gained += GameCatalog.dropsPerStreakWeek }
         }
         if GameCatalog.totalMilestones.contains(total) {
             let unlocked = GameCatalog.items.first { $0.source == .total(total) }?.id
@@ -327,11 +367,20 @@ struct GameState: Codable, Equatable, Sendable {
         for extra in shown {
             if case .badge(let key) = extra { unseen.removeAll { $0 == key } }
         }
-        return RatingOutcome(counted: true, notCountedReason: nil, main: main, extras: shown, waiting: waiting, newBadges: fresh)
+        drops += gained
+        return RatingOutcome(counted: true, notCountedReason: nil, main: main, extras: shown, waiting: waiting, newBadges: fresh,
+                             dropsEarned: gained)
     }
 
     mutating func recordStatusReport(text: String, at date: Date) -> [String] {
         statusReports += 1
+        let key = GameRules.dayKey(date)
+        if reportDayKey != key {
+            reportDayKey = key
+            reportsToday = 0
+        }
+        reportsToday += 1
+        if reportsToday <= GameCatalog.dropReportCap { drops += GameCatalog.dropsPerReport }
         let lowered = text.lowercased(with: Locale(identifier: "tr"))
         if lowered.contains("kağıt") || lowered.contains("kâğıt") { paperReports += 1 }
         return awardBadges(at: date)
@@ -424,6 +473,7 @@ struct GameState: Codable, Equatable, Sendable {
         s.streak = 2
         s.longestStreak = 2
         s.bestDayCount = 3
+        s.drops = 620
         if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
            let before = calendar.date(byAdding: .day, value: -2, to: now) {
             s.dayCounts[GameRules.dayKey(yesterday, calendar)] = 1
@@ -542,7 +592,7 @@ enum LeaderboardTab: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-struct LeaderboardEntry: Identifiable, Equatable, Sendable {
+struct LeaderboardEntry: Identifiable, Hashable, Sendable {
     var id: String { nickname }
     var nickname: String
     var look: AvatarLook
@@ -587,6 +637,14 @@ enum Leaderboard {
     }
 
     /// Örnek veride tablo kısa olduğu için, listenin altında kalan oyuncuya görünmeyen kalabalığı da ekler.
+    /// Takma adda arama (Türkçe büyük-küçük harf duyarsız).
+    static func search(_ entries: [LeaderboardEntry], query: String) -> [LeaderboardEntry] {
+        let q = Nickname.normalized(query.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "@", with: ""))
+        guard !q.isEmpty else { return [] }
+        return entries.filter { Nickname.normalized($0.nickname).contains(q) }
+            .sorted { $0.allTime > $1.allTime }
+    }
+
     static func page(all: [LeaderboardEntry], me: LeaderboardEntry, tab: LeaderboardTab, hiddenCrowd: Int) -> LeaderboardPage {
         var mine = me
         mine.isMe = true

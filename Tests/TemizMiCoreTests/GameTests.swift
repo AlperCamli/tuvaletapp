@@ -168,7 +168,7 @@ final class GameTests: XCTestCase {
         XCTAssertTrue(g.owns(GameCatalog.item("altin")!))
     }
 
-    func testItemsLockedUntilEarnedAndShopStaysClosed() {
+    func testItemsLockedUntilEarned() {
         var g = GameState()
         let hat = GameCatalog.item("safari")!
         g.toggle(hat)
@@ -179,6 +179,58 @@ final class GameTests: XCTestCase {
         g.toggle(hat)
         XCTAssertNil(g.look.items.head)
         XCTAssertFalse(g.owns(GameCatalog.item("bere")!))
+    }
+
+    func testDropsAreEarnedWithDailyCapAndIgnoreScore() {
+        var g = GameState()
+        let low = g.record(event(1, "a", date(2026, 6, 1, 9)))
+        let high = g.record(event(5, "b", date(2026, 6, 1, 10)))
+        XCTAssertEqual(low.dropsEarned, 10)
+        XCTAssertEqual(high.dropsEarned, 10)
+        for i in 0..<5 { _ = g.record(event(4, "c\(i)", date(2026, 6, 1, 11 + i))) }
+        XCTAssertEqual(g.drops, 50, "günde en fazla 5 puan Damla verir")
+        let notCounted = g.record(event(4, "a", date(2026, 6, 1, 20)))
+        XCTAssertEqual(notCounted.dropsEarned, 0)
+        _ = g.recordStatusReport(text: "Temiz", at: date(2026, 6, 1, 21))
+        XCTAssertEqual(g.drops, 53)
+    }
+
+    func testSeventhStreakDayGivesBonus() {
+        var g = GameState()
+        var last = RatingOutcome(counted: false, notCountedReason: nil, main: .drop, extras: [], waiting: [], newBadges: [])
+        for day in 1...7 { last = g.record(event(4, "p\(day)", date(2026, 6, day))) }
+        XCTAssertEqual(last.dropsEarned, 60)
+        XCTAssertEqual(g.drops, 120)
+    }
+
+    func testMarket() {
+        var g = GameState()
+        let bere = GameCatalog.item("bere")!
+        let glasses = GameCatalog.item("yuvarlak")!
+        XCTAssertFalse(g.buy(bere), "Damla yetmez")
+        g.drops = 620
+        XCTAssertTrue(g.buy(bere))
+        XCTAssertEqual(g.drops, 470)
+        XCTAssertTrue(g.owns(bere))
+        XCTAssertFalse(g.buy(bere), "aynı eşya iki kez alınmaz")
+        XCTAssertTrue(g.buy(glasses))
+        XCTAssertEqual(g.drops, 20)
+        XCTAssertFalse(g.buy(GameCatalog.item("papyon")!))
+        XCTAssertFalse(g.buy(GameCatalog.item("tac")!), "rozet eşyası satılmaz")
+        g.toggle(bere)
+        XCTAssertEqual(g.look.items.head, "bere")
+        g.drops = 250
+        XCTAssertTrue(g.buyPattern("smokin", for: .kedi))
+        XCTAssertTrue(g.patternUnlocked("smokin", for: .kedi))
+        XCTAssertFalse(g.patternUnlocked("alaca", for: .kedi))
+        XCTAssertEqual(GameCatalog.shopItems.count, GameCatalog.shopPrices.count)
+    }
+
+    func testPlayerSearch() {
+        let all = MockData.leaderboard + MockData.otherPlayers
+        XCTAssertEqual(Leaderboard.search(all, query: "pengu").map(\.nickname), ["BuzPengu", "DamlaPengu", "PatiPengu"])
+        XCTAssertEqual(Leaderboard.search(all, query: "@KUMKRALI").map(\.nickname), ["KumKralı"])
+        XCTAssertTrue(Leaderboard.search(all, query: "  ").isEmpty)
     }
 
     func testSceneHoldsFourItems() {
@@ -255,7 +307,7 @@ final class GameTests: XCTestCase {
                 }
             }
         }
-        for entry in MockData.leaderboard {
+        for entry in MockData.leaderboard + MockData.otherPlayers {
             XCTAssertNotNil(GameCatalog.badge(entry.titleBadge), entry.nickname)
             XCTAssertTrue(entry.look.animal.colors.contains { $0.key == entry.look.color }, entry.nickname)
             XCTAssertTrue(entry.look.animal.patterns.contains { $0.key == entry.look.pattern }, entry.nickname)

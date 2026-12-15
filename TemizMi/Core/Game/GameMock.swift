@@ -38,6 +38,18 @@ extension MockData {
                title: "isinma", city: "Ankara", week: 7, all: 96),
     ]
 
+    /// Aramada çıkan, tabloda üst sıralarda olmayan oyuncular.
+    static let otherPlayers: [LeaderboardEntry] = [
+        player("FayansUstası", .kopek, "kahve", "iki", head: "bere",
+               title: "kasif", city: "İstanbul", week: 5, all: 62),
+        player("RuloBaykuş", .baykus, "kar", "duz", eyes: "yuvarlak",
+               title: "ogle", city: "Eskişehir", week: 4, all: 48),
+        player("PatiPengu", .penguen, "gri", "kayalik", neck: "papyon",
+               title: "ilk", city: "İzmir", week: 2, all: 14),
+        player("TemizKedi", .kedi, "gri", "duz",
+               title: "ilk", city: "Antalya", week: 1, all: 8),
+    ]
+
     /// Örnek tabloda görünmeyen, kullanıcının üstünde kalan oyuncu sayısı.
     static func hiddenCrowd(for tab: LeaderboardTab) -> Int {
         switch tab {

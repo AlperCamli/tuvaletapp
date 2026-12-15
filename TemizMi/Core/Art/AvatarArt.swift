@@ -84,7 +84,7 @@ enum AvatarAnimal: String, Codable, CaseIterable, Identifiable, Sendable {
     var isBird: Bool { self == .baykus || self == .penguen }
 }
 
-struct AvatarItems: Codable, Equatable, Sendable {
+struct AvatarItems: Codable, Hashable, Sendable {
     var head: String?
     var eyes: String?
     var neck: String?
@@ -95,7 +95,7 @@ struct AvatarItems: Codable, Equatable, Sendable {
 }
 
 /// Kullanıcının avatarı: hayvan, renk, desen ve takılı eşyalar.
-struct AvatarLook: Codable, Equatable, Sendable {
+struct AvatarLook: Codable, Hashable, Sendable {
     var animal: AvatarAnimal
     var color: String
     var pattern: String
