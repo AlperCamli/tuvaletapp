@@ -501,5 +501,6 @@ final class GameTests: XCTestCase {
     func testProximityLimitIs150Meters() {
         XCTAssertTrue(ProximityRule.isNear(150))
         XCTAssertFalse(ProximityRule.isNear(151))
+        XCTAssertTrue(GameCatalog.fairPlayRules[0].contains("150 m"))
     }
 }

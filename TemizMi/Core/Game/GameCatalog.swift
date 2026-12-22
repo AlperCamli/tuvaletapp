@@ -353,7 +353,7 @@ enum GameCatalog {
 
     /// Adil oyun kuralları (kullanıcıya gösterilen metin).
     static let fairPlayRules: [String] = [
-        "Sıralamaya, seriye ve toplam puana yalnızca konumu doğrulanmış puan sayılır.",
+        "Sıralamaya, seriye ve toplam puana yalnızca konumu doğrulanmış puan sayılır (yere en fazla \(ProximityRule.meters) m yakın).",
         "Aynı yere günde 1 puan sayılır. Dakikada en fazla 2 puan sayılır.",
         "Yeni hesaplar ilk 48 saat liderlik tablosuna girmez.",
         "Şüpheli hesaplar tablodan çıkarılıp incelenir.",
