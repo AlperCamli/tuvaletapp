@@ -81,7 +81,7 @@ struct RateFlowView: View {
     private var stepTransition: AnyTransition {
         if reduceMotion { return .opacity }
         return .asymmetric(
-            insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
+            insertion: .offset(x: forward ? 40 : -40).combined(with: .opacity),
             removal: .opacity.animation(.easeOut(duration: 0.1)))
     }
 
@@ -126,6 +126,7 @@ struct RateFlowView: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
                     .background(Theme.okBg, in: Capsule())
+                    .growIn()
                     .padding(.bottom, 12)
             }
             Text(current.title).font(.app(26, .extraBold)).accessibilityAddTraits(.isHeader)
@@ -193,7 +194,6 @@ struct RateFlowView: View {
 
     private func send() {
         guard RatingForm.canSend(answers) else { return }
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
         sentScore = RatingForm.sanitized(answers).scores[.q3] ?? 0
         let result = store.submitRating(for: place, answers: answers)
         playing = true
@@ -355,10 +355,10 @@ struct ScoreButton: View {
                 .frame(width: 54, height: 54)
                 .background(isOn ? colors.fill : Theme.surface2, in: Circle())
                 .overlay(Circle().strokeBorder(isOn ? colors.border : Theme.line))
-                .scaleEffect(isOn ? 1.06 : 1)
         }
         .buttonStyle(.plain)
-        .animation(.spring(response: 0.3, dampingFraction: 0.5), value: isOn)
+        .animation(.easeOut(duration: 0.2), value: isOn)
+        .pop(when: isOn, duration: 0.3, ring: true)
         .accessibilityLabel("\(number) / 5")
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }

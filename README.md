@@ -80,12 +80,18 @@ Onaylanan "Oyunlaştırma planı"nın ön yüzü. Seviye ve XP yok; seri (su dam
   geri kalanında köpük (A4). Ardından en fazla iki ek an (yeni rozet, seri ya da toplam eşiği) oynar;
   sığmayan rozetler profilde "yeni" olarak bekler. Efsanevi ve Mitik rozetler tam ekran açılır.
 - **Avatar (A8):** kedi, köpek, baykuş, penguen; renk, desen ve 7 eşya yuvası. Verilen puanın tepkisini
-  kullanıcı profilini açınca verir.
+  kullanıcı profilini açınca verir; sahnenin altındaki "Son puanın" şeridi o tuvaletin sayfasını açar.
+  Avatara dokununca zıplar ve ses çıkarır, 1,3 saniyede dört dokunuşta başı döner (D8, `AvatarTapTracker`).
+- **Durum bildirimi (B3):** bildirince pinden halkalar yayılır ve "+1 Haberci" yükselir
+  (`Core/Art/StatusReportArt.swift`). Aynı yere 30 dakika içinde ikinci bildirim yayınlanır ama sayılmaz.
 - **Rozetler:** 10 kategoride 46 rozet, 5 nadirlik kademesi, her kademenin ayrı biçimi ve kurdelesi.
+  Kazanılmış rozetin parıltısı yanıp söner. Rozet ve unvan sayfalarında avatar yukarıdan bakar, dokunulan
+  rozete eğilir ve konuşur (`DesignSystem/WatcherView.swift`).
 - **Adil oyun:** yalnızca konumu doğrulanmış puan sayılır; aynı yere günde 1, dakikada en fazla 2 puan.
 - **Zincirle yenileme:** liste en üstteyken aşağı çekilince zincir uzar; eşik aşılıp bırakılınca sifon çekilir,
   su kartların arkasında yükselir ve liste yenilenir (prototip B7: 70 pt eşik, 64 pt boşluk, 1,5 sn). Liste ve Topluluk
   sekmelerinde `.chainRefresh { }` ile eklenir; iOS 18+ kaydırma konumunu ve bırakma anını sistemden okur.
+  Haritada aynı hareket alttaki kartı aşağı çekerek yapılır (`.chainPullCard`); haritanın kendi hareketleri değişmez.
 - **Koyu tema:** zemin ve yüzeyler "sıcak grafit" paletinden gelir (`DarkPalette.warmGraphite`). Nötr koyu
   gri palet de `DarkPalette.neutralGray` olarak saklıdır; `Theme.dark` satırı değiştirilerek dönülür.
 - **Renk kuralı:** ana düğmeler iki temada da lacivert dolgu ve beyaz yazıdır (`Theme.primary`,
@@ -94,6 +100,8 @@ Onaylanan "Oyunlaştırma planı"nın ön yüzü. Seviye ve XP yok; seri (su dam
 - **Animasyonlar:** onaylı HTML prototiplerindeki süre, gecikme ve eğrilerle aynıdır; her ara kare
   aralığı CSS'teki gibi kendi eğrisiyle ilerler (`Ease.frames`). Yükleme ruloları (B8, B9), boş
   durumlar (B5, B6), ilk puan izleri (B4) ve avatar tepkisi (A8) `Core/Art` içindedir.
+  Seçim ve giriş hareketleri `DesignSystem/MotionEffects.swift` içinde aynı eğrileri kullanır. Her anın
+  titreşimi `Moment.haptics` ile tanımlıdır. Ses henüz yoktur.
 - **Topluluk sekmesi:** liderlik tablosu, takma ada göre oyuncu arama, oyuncu profili ve sol alttaki
   yuvarlak düğmeden açılan market.
 - **Market ve Damla:** Damla yalnızca uygulamada kazanılır (sayılan puan 10, durum bildirimi 3, günlük

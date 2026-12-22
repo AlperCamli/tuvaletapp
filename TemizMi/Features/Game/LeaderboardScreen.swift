@@ -441,16 +441,20 @@ struct NicknameSheet: View {
                         .strokeBorder(problem == nil ? Theme.line : Theme.bad))
                     .accessibilityLabel("Takma ad")
 
-                    Text(problem?.message ?? "3–20 karakter. Harf, rakam, alt çizgi ve nokta.")
-                        .font(.app(13, problem == nil ? .regular : .bold))
-                        .foregroundStyle(problem == nil ? Theme.muted : Theme.bad)
+                    if let problem {
+                        Text(problem.message).font(.app(13, .bold)).foregroundStyle(Theme.bad)
+                    } else if text.isEmpty || unchanged {
+                        Text("3–20 karakter. Harf, rakam, alt çizgi ve nokta.").font(.app(13)).foregroundStyle(Theme.muted)
+                    } else {
+                        Text("Uygun. Profilde @\(text) olarak görünür.").font(.app(13, .bold)).foregroundStyle(Theme.okInk)
+                    }
 
                     Button {
                         seed += 131
                         text = Nickname.suggestion(for: game.look.animal, seed: seed)
                         serverProblem = nil
                     } label: {
-                        Label("Bir öneri ver", systemImage: "dice")
+                        Label("Bana bir ad öner", systemImage: "dice")
                     }
                     .buttonStyle(.app(.secondary, compact: true, fullWidth: false))
 

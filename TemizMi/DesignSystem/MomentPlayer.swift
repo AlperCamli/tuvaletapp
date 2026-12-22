@@ -15,13 +15,36 @@ struct MomentPlayer: View {
                 DrawingView(drawing: moment.frame(at: moment.duration, theme: theme))
             } else {
                 TimelineView(.animation) { timeline in
-                    let t = min(moment.duration, max(0, timeline.date.timeIntervalSince(start)))
+                    let t = min(limit, max(0, timeline.date.timeIntervalSince(start)))
                     DrawingView(drawing: moment.frame(at: t, theme: theme))
                 }
             }
         }
         .onAppear { start = Date() }
+        .task { await playHaptics() }
         .accessibilityLabel(moment.caption)
+    }
+
+    /// Rozetin parıltısı ve ışınları ekranda kaldığı sürece devam eder; diğer anlar son karede durur.
+    private var limit: Double {
+        if case .badge = moment { return .infinity }
+        return moment.duration
+    }
+
+    private func playHaptics() async {
+        var clock = 0.0
+        for beat in moment.haptics {
+            if beat.at > clock {
+                try? await Task.sleep(for: .seconds(beat.at - clock))
+                guard !Task.isCancelled else { return }
+                clock = beat.at
+            }
+            switch beat.kind {
+            case .light: UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            case .rigid: UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+            case .success: UINotificationFeedbackGenerator().notificationOccurred(.success)
+            }
+        }
     }
 }
 
@@ -147,7 +170,6 @@ struct MomentSequenceView: View {
     private func advance(from current: Int) {
         guard current == index else { return }
         if index + 1 < moments.count {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
             withAnimation(.easeInOut(duration: 0.25)) { index += 1 }
         } else {
             onDone()

@@ -234,7 +234,6 @@ struct SupportScreen: View {
         Task { @MainActor in
             switch await purchaser.purchase(option) {
             case .success(let transactionID):
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
                 let outcome = store.completeSupport(option, transactionID: transactionID)
                 thanks = ThanksInfo(outcome: outcome, option: option)
             case .pending:
@@ -426,7 +425,7 @@ struct SupporterThanksView: View {
             }
             .padding(.horizontal, 18)
             .padding(.bottom, 12)
-            .riseIn(delay: 2.2)
+            .fadeUp(delay: 2.75, duration: 0.4)
         }
         .background(Theme.bg.ignoresSafeArea())
     }

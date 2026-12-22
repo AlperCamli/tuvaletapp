@@ -250,7 +250,7 @@ struct DetailSheet: View {
                             Text(reply.text).font(.app(14))
                             VoteControl(targetID: reply.id, baseVotes: reply.votes, small: true)
                         }
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(.offset(y: 16).combined(with: .opacity))
                     }
                 }
                 .padding(.leading, 12)
@@ -335,7 +335,7 @@ struct VoteControl: View {
             Image(systemName: (up ? "arrowshape.up" : "arrowshape.down") + (isOn ? ".fill" : ""))
                 .font(.system(size: small ? 13 : 15, weight: .semibold))
                 .foregroundStyle(isOn ? (up ? Theme.primaryText : Theme.bad) : Theme.muted)
-                .scaleEffect(isOn ? 1.12 : 1)
+                .pop(when: isOn)
                 .frame(width: side, height: side)
                 .contentShape(Circle())
         }

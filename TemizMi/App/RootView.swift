@@ -165,6 +165,12 @@ struct HowWasItBanner: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            if AppConfig.demoMode {
+                Text("Demo: gerçekte tuvaletten ayrıldıktan birkaç dakika sonra gelir.")
+                    .font(.app(12))
+                    .foregroundStyle(Theme.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             HStack(spacing: 8) {
                 Button("Sonra") { router.bannerPlaceID = nil }
                     .buttonStyle(.app(.secondary, compact: true))

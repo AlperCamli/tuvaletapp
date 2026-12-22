@@ -120,7 +120,8 @@ struct Chip: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])
-        .animation(.spring(response: 0.28, dampingFraction: 0.6), value: isOn)
+        .animation(.easeOut(duration: 0.2), value: isOn)
+        .pop(when: isOn)
     }
 
     private var shape: RoundedRectangle {
