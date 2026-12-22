@@ -76,6 +76,8 @@ enum Theme {
     static let warnInk = Color(light: 0x7A4300, dark: 0xFFD38A)
     static let okBg = Color(light: 0xD7F1EA, dark: 0x0F3B33)
     static let okInk = Color(light: 0x0B5D4A, dark: 0x8FE3CC)
+    /// `okInk` dolgunun üstündeki yazı.
+    static let onOkInk = Color(light: 0xFFFFFF, dark: 0x04241C)
 
     /// Çizimlerin (avatar, madalya, zincir) dış çizgisi; temadan bağımsızdır.
     static let artInk = Color(light: 0x1D3438, dark: 0x1D3438)

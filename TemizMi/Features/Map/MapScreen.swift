@@ -121,6 +121,11 @@ struct MapScreen: View {
             }
         }
         .card(padding: 16, shadow: true)
+        .chainPullCard(enabled: store.hasLoaded) {
+            await store.chainRefresh()
+        } finished: {
+            store.finishChainRefresh()
+        }
         .padding(.horizontal, 14)
         .padding(.bottom, 14)
     }

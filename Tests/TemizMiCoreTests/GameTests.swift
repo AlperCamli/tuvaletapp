@@ -191,7 +191,7 @@ final class GameTests: XCTestCase {
         XCTAssertEqual(g.drops, 50, "günde en fazla 5 puan Damla verir")
         let notCounted = g.record(event(4, "a", date(2026, 6, 1, 20)))
         XCTAssertEqual(notCounted.dropsEarned, 0)
-        _ = g.recordStatusReport(text: "Temiz", at: date(2026, 6, 1, 21))
+        _ = g.recordStatusReport(text: "Temiz", placeID: "a", at: date(2026, 6, 1, 21))
         XCTAssertEqual(g.drops, 53)
     }
 
@@ -379,5 +379,88 @@ final class GameTests: XCTestCase {
         XCTAssertNil(AvatarReaction.hop.drip(at: 0.5))
         XCTAssertNotNil(AvatarReaction.shake.drip(at: 0.5))
         XCTAssertNil(AvatarReaction.shake.drip(at: 1.4))
+    }
+
+    // MARK: Durum bildirimi (B3)
+
+    func testSecondReportWithinHalfHourIsNotCounted() {
+        var g = GameState()
+        let start = date(2026, 6, 1, 12)
+        XCTAssertTrue(g.recordStatusReport(text: "Kağıt bitti", placeID: "a", at: start).counted)
+        XCTAssertFalse(g.recordStatusReport(text: "Kağıt bitti", placeID: "a", at: start.addingTimeInterval(29 * 60)).counted)
+        XCTAssertEqual(g.statusReports, 1)
+        XCTAssertEqual(g.paperReports, 1)
+        XCTAssertEqual(g.drops, 3)
+        XCTAssertTrue(g.recordStatusReport(text: "Temiz", placeID: "b", at: start.addingTimeInterval(60)).counted)
+        // Süre sayılan son bildirimden işler, sayılmayan deneme uzatmaz.
+        XCTAssertTrue(g.recordStatusReport(text: "Temiz", placeID: "a", at: start.addingTimeInterval(30 * 60)).counted)
+        XCTAssertEqual(g.statusReports, 3)
+    }
+
+    func testOldSaveWithoutReportTimesStillLoads() throws {
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(GameState.demo(now: Date()))) as? [String: Any])
+        json.removeValue(forKey: "lastReports")
+        let old = try JSONDecoder().decode(GameState.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertEqual(old.nickname, "PatiMüfettiş")
+    }
+
+    func testStatusReportSceneTiming() {
+        XCTAssertEqual(StatusReportArt.message(for: "Temiz"), "Temiz diye bildirdin · az önce. Teşekkürler!")
+        XCTAssertEqual(StatusReportArt.message(for: "Su yok"), "“Su yok” bildirildi · az önce. Teşekkürler!")
+        XCTAssertEqual(StatusReportArt.toast(at: 0.1).opacity, 0)
+        XCTAssertEqual(StatusReportArt.toast(at: 0.4), BubbleMotion.Frame())
+        XCTAssertEqual(StatusReportArt.plus(at: 0.55).opacity, 1, accuracy: 0.001)
+        XCTAssertEqual(StatusReportArt.plus(at: StatusReportArt.duration).opacity, 0)
+        // Halkalar bitince geriye yalnızca yollar ve pin kalır.
+        let still = StatusReportArt.frame(at: nil, theme: .light).nodes.count
+        XCTAssertEqual(StatusReportArt.frame(at: StatusReportArt.duration, theme: .light).nodes.count, still)
+        XCTAssertEqual(StatusReportArt.frame(at: 0.5, theme: .light).nodes.count, still + 2)
+    }
+
+    // MARK: Avatara dokunma (D8)
+
+    func testFourQuickTapsMakeTheAvatarDizzy() {
+        var tracker = AvatarTapTracker()
+        XCTAssertEqual([0, 0.4, 0.8, 1.2].map { tracker.tap(at: $0) }, [.tapHop, .tapHop, .tapHop, .dizzy])
+        XCTAssertEqual(tracker.tap(at: 3), .tapHop)
+        var slow = AvatarTapTracker()
+        XCTAssertEqual([0, 0.5, 1, 1.5, 2].map { slow.tap(at: $0) }, Array(repeating: .tapHop, count: 5))
+    }
+
+    func testTapMotions() {
+        XCTAssertEqual(AvatarReaction.tapHop.duration, 0.6)
+        XCTAssertEqual(AvatarReaction.tapHop.transform(at: 0.3, anchorX: 100, anchorY: 136),
+                       AvatarReaction.hop.transform(at: 0.35, anchorX: 100, anchorY: 136))
+        // Baş dönmesi 0,7 saniyenin yarısında 14 derecedir.
+        XCTAssertEqual(AvatarReaction.dizzy.transform(at: 0.35, anchorX: 0, anchorY: 0).b, sin(14 * Double.pi / 180), accuracy: 0.001)
+        XCTAssertEqual(BubbleMotion.tap(at: 0).opacity, 0)
+        XCTAssertEqual(BubbleMotion.tap(at: 1.3 * 0.15).scale, 1.08, accuracy: 0.001)
+        XCTAssertEqual(BubbleMotion.tap(at: 1.3).opacity, 0)
+        XCTAssertEqual(BubbleMotion.reaction(at: 0.45).opacity, 0)
+        XCTAssertEqual(BubbleMotion.reaction(at: 0.85), BubbleMotion.Frame())
+        XCTAssertEqual(BubbleMotion.strip(at: 0.8).opacity, 0)
+        XCTAssertEqual(BubbleMotion.strip(at: 1.15), BubbleMotion.Frame())
+        XCTAssertEqual((0..<5).map { AvatarArt.watcherTilt(index: $0) }, [-14, -6, 6, 14, -14])
+        XCTAssertEqual(AvatarArt.watcherTilt(index: nil), 0)
+    }
+
+    // MARK: Rozet parıltısı ve pelerin
+
+    func testBlinkMatchesPrototype() {
+        XCTAssertEqual(MomentArt.blink(0, period: 2.4), 0.25, accuracy: 0.001)
+        XCTAssertEqual(MomentArt.blink(1.2, period: 2.4), 1, accuracy: 0.001)
+        XCTAssertEqual(MomentArt.blink(2.4, period: 2.4), 0.25, accuracy: 0.001)
+        XCTAssertEqual(MomentArt.blink(0.5, period: 1.8, delay: 1), 1)
+        XCTAssertEqual(Rarity.allCases.filter { !MedalArt.isAnimated($0) }, [.nadir])
+    }
+
+    func testSupporterCapeFluttersTwiceThenRests() {
+        let moment = Moment.supporterThanks(tier: .altin, look: AvatarLook(animal: .kedi))
+        XCTAssertEqual(moment.duration, 4.1)
+        func svg(_ t: Double) -> String { moment.frame(at: t, theme: .light).svg() }
+        XCTAssertNotEqual(svg(2.9), svg(4.1))
+        XCTAssertEqual(svg(2.9), svg(3.7), "iki dalgalanma aynıdır")
+        XCTAssertEqual(moment.haptics.map(\.kind), [.success, .success])
+        XCTAssertEqual(Moment.bubbles(score: 4).haptics.count, 3)
     }
 }

@@ -101,6 +101,8 @@ enum Ease {
     static func lerp(_ a: Double, _ b: Double, _ u: Double) -> Double { a + (b - a) * u }
 }
 
+enum HapticKind: Equatable, Sendable { case light, rigid, success }
+
 /// Bir an: puan animasyonu, rozet açılışı, seri ya da destekçi teşekkürü.
 enum Moment: Equatable, Sendable {
     case flush(score: Int)
@@ -146,7 +148,21 @@ enum Moment: Equatable, Sendable {
         case .badge(let b): return b.rarity >= .efsanevi ? 2.2 : 1.5
         case .firstStep: return 1.5
         case .streak, .total: return 1.6
-        case .supporterThanks: return 2.7
+        case .supporterThanks: return 4.1
+        }
+    }
+
+    /// Titreşimler ve animasyonun başından itibaren anları (D1): A1, B2 ve Epik üstü rozet başarı;
+    /// A2 bir, A4 üç hafif tık; A7 mühür kâğıda değince tek sert vuruş; destek teşekkürü iki kez başarı.
+    var haptics: [(at: Double, kind: HapticKind)] {
+        switch self {
+        case .flush, .streak, .total: return [(0, .success)]
+        case .drop: return [(0, .light)]
+        case .bubbles: return [(0, .light), (0.15, .light), (0.3, .light)]
+        case .stamp: return [(0.42, .rigid)]
+        case .badge(let b): return b.rarity >= .epik ? [(0, .success)] : []
+        case .firstStep: return []
+        case .supporterThanks: return [(0.78, .success), (2.05, .success)]
         }
     }
 
@@ -257,8 +273,9 @@ enum MomentArt {
         let swRaw = Ease.p(t, 0.15, 1.1)
         let sw = Ease.inOut(swRaw)
         if swRaw > 0 && swRaw < 1 {
+            // Girdap kendi çiziminin ortasında döner; bu nokta suyun merkezinden 1,5 birim yukarıdadır.
             s.G(clip: Geo.ellipse(120, 122, 48, 14)) { g in
-                let m = Affine.translate(120, 122).rotated(-900 * sw).scaled(Ease.lerp(1, 0.25, sw)).translated(-120, -122)
+                let m = Affine.translate(120, 120.5).rotated(-900 * sw).scaled(Ease.lerp(1, 0.25, sw)).translated(-120, -120.5)
                 g.G(m, op: Ease.frames(swRaw, [(0, 0), (0.15, 0.95), (0.8, 0.8), (1, 0)], Ease.inOut)) {
                     $0.P("M120 122m-40 0a40 12 0 1 1 80 0a30 9 0 1 1-60 0a20 6 0 1 1 40 0a10 3 0 1 1-20 0", nil, sc.fill, sw: 5)
                 }
@@ -398,16 +415,16 @@ enum MomentArt {
             let g1: RGBA = mythic ? "#ffc53d" : "#ff6fa8"
             let g2: RGBA = mythic ? "#fff3b0" : "#ffd6ea"
             let g3: RGBA = mythic ? "#ffffff" : "#c9a8ff"
-            let glow = Ease.ease(Ease.p(t, 0.2, 1.6))
+            let glow = Ease.p(t, 0.2, 1.6)
             if glow > 0 {
-                let k = Ease.keys(glow, [(0, 0.4), (0.5, 1.1), (1, 1)])
+                let k = Ease.frames(glow, [(0, 0.4), (0.5, 1.1), (1, 1)])
                 let halo = Paint.radial([GradStop(offset: 0, color: g1.alpha(0.8)), GradStop(offset: 0.5, color: g1.alpha(0.3)),
                                          GradStop(offset: 1, color: g1.alpha(0))], cx: 0.5, cy: 0.5, r: 0.5)
-                s.G(.scale(k, k, cx, cy), op: Ease.keys(glow, [(0, 0), (0.5, 1), (1, 0.6)])) { $0.C(cx, cy, 98, nil, grad: halo) }
+                s.G(.scale(k, k, cx, cy), op: Ease.frames(glow, [(0, 0), (0.5, 1), (1, 0.6)])) { $0.C(cx, cy, 98, nil, grad: halo) }
             }
-            let burst = Ease.ease(Ease.p(t, 0.25, 1))
+            let burst = Ease.p(t, 0.25, 1)
             if burst > 0 {
-                let k = Ease.lerp(0.3, 1, burst)
+                let k = Ease.lerp(0.3, 1, Ease.ease(burst))
                 let beams = Paint.radial([GradStop(offset: 0.15, color: g2.alpha(0.95)), GradStop(offset: 1, color: g2.alpha(0))], cx: 0.5, cy: 0.5, r: 0.5)
                 var wedges: [PathSeg] = []
                 for i in 0..<16 {
@@ -420,7 +437,7 @@ enum MomentArt {
                     wedges.append(.close)
                 }
                 let m = Affine.translate(cx, cy).rotated(-t * 22.5).scaled(k).translated(-cx, -cy)
-                s.G(m, op: Ease.keys(burst, [(0, 0), (0.6, 1), (1, 0.9)])) { $0.add(wedges, nil, nil, sw: 0, op: 1, grad: beams) }
+                s.G(m, op: Ease.frames(burst, [(0, 0), (0.6, 1), (1, 0.9)])) { $0.add(wedges, nil, nil, sw: 0, op: 1, grad: beams) }
             }
             ring(s, t, 0.3, 0.8, g1, 5)
             ring(s, t, 0.55, 1.1, g2, 3)
@@ -429,8 +446,8 @@ enum MomentArt {
                 s.G(Affine.translate(0, 6 * (1 - orbit)).then(.rotate(t * 32.7, cx, cy)), op: orbit) { g in
                     for i in 0..<8 {
                         let a = Double(i) * 45 * .pi / 180
-                        let blink = 0.6 + 0.4 * sin(t * 3.5 + Double(i))
-                        g.add(MedalArt.star4(cx + 68 * cos(a), cy + 68 * sin(a), i % 2 == 1 ? 3.5 : 6), (i % 2 == 1 ? g3 : g2).alpha(blink), nil, sw: 0, op: 1)
+                        let glint = blink(t, period: 1.8, delay: Double(i) * 0.25)
+                        g.add(MedalArt.star4(cx + 68 * cos(a), cy + 68 * sin(a), i % 2 == 1 ? 3.5 : 6), (i % 2 == 1 ? g3 : g2).alpha(glint), nil, sw: 0, op: 1)
                     }
                 }
             }
@@ -438,12 +455,19 @@ enum MomentArt {
             for i in 0..<n {
                 let a = Double(i) / Double(n) * .pi * 2 + 0.2
                 let dist = 70 + Double(i % 3) * 16
-                let u = Ease.cubic(0.2, 0.8, 0.3, 1, Ease.p(t, 0.5 + Double(i % 5) * 0.05, 1.2))
-                if u <= 0 || u >= 1 { continue }
+                let raw = Ease.p(t, 0.5 + Double(i % 5) * 0.05, 1.2)
+                if raw <= 0 || raw >= 1 { continue }
+                let u = confettiCurve(raw)
                 let m = Affine.translate(cx + cos(a) * dist * u, cy + sin(a) * dist * 0.85 * u).rotated(Double(i) * 40 * u).scaled(Ease.lerp(0.4, 1, u))
-                s.G(m, op: Ease.keys(u, [(0, 0), (0.15, 1), (1, 0)])) { g in
+                s.G(m, op: Ease.frames(raw, [(0, 0), (0.15, 1), (1, 0)], confettiCurve)) { g in
                     if mythic {
-                        if i % 3 == 2 { g.add(MedalArt.star4(0, 0, 5), .white, nil, sw: 0, op: 1) } else { g.C(0, 0, 4, "#f6c937", OL, sw: 1) }
+                        if i % 3 == 2 {
+                            g.add(MedalArt.star4(0, 0, 5), .white, nil, sw: 0, op: 1)
+                        } else {
+                            // Altın para: solunda ince bir ışık çizgisi var.
+                            g.C(0, 0, 4, "#f6c937", OL, sw: 1)
+                            g.P("M-1.4 -1.5v3", nil, "#fff1a8", sw: 1.2)
+                        }
                     } else {
                         let tones: [RGBA] = ["#ff7ab0", "#b48cff", "#ffffff"]
                         g.P("M0 -5.5l3.6 5.5-3.6 5.5-3.6-5.5z", tones[i % 3], OL, sw: 0.8)
@@ -453,10 +477,10 @@ enum MomentArt {
         } else {
             ring(s, t, 0.3, 0.8, accent, 5)
             if r == .nadir || r == .epik {
-                let u = Ease.out(Ease.p(t, 0.35, 0.7))
+                let u = Ease.p(t, 0.35, 0.7)
                 if u > 0 && u < 1 {
-                    let k = Ease.lerp(0.5, 1.35, u)
-                    s.G(.scale(k, k, cx, cy), op: Ease.keys(u, [(0, 0), (0.4, 1), (1, 0)])) { g in
+                    let k = Ease.lerp(0.5, 1.35, Ease.out(u))
+                    s.G(.scale(k, k, cx, cy), op: Ease.frames(u, [(0, 0), (0.4, 1), (1, 0)], Ease.out)) { g in
                         for i in 0..<12 {
                             g.G(.rotate(Double(i) * 30, cx, cy)) {
                                 $0.P(r == .nadir ? "M120 26v-8" : "M120 16v-12", nil, accent, sw: 4)
@@ -475,10 +499,11 @@ enum MomentArt {
                 for i in 0..<8 {
                     let a = Double(i) / 8 * .pi * 2 + 0.3
                     let dist = 58 + Double(i % 3) * 14
-                    let u = Ease.cubic(0.2, 0.8, 0.3, 1, Ease.p(t, 0.45 + Double(i % 4) * 0.04, 1))
-                    if u <= 0 || u >= 1 { continue }
+                    let raw = Ease.p(t, 0.45 + Double(i % 4) * 0.04, 1)
+                    if raw <= 0 || raw >= 1 { continue }
+                    let u = confettiCurve(raw)
                     let m = Affine.translate(cx + cos(a) * dist * u, cy + sin(a) * dist * 0.8 * u).rotated(Double(i) * 47 * u).scaled(Ease.lerp(0.4, 1, u))
-                    s.G(m, op: Ease.keys(u, [(0, 0), (0.15, 1), (1, 0)])) {
+                    s.G(m, op: Ease.frames(raw, [(0, 0), (0.15, 1), (1, 0)], confettiCurve)) {
                         $0.R(-3, -3, 6, i % 2 == 1 ? 6 : 10, 1.5, i % 2 == 1 ? "#b9a2fb" : "#8b5cf6")
                     }
                 }
@@ -495,7 +520,7 @@ enum MomentArt {
             let m = Affine.translate(cx, cy).rotated(rot).scaled(k).translated(-32, -32)
             s.G(m, op: min(1, Ease.frames(u, [(0, 0), (0.6, 1), (1, 1)], spring))) {
                 MedalArt.draw($0, rarity: r, category: b.category,
-                              ribbon: max(0, Ease.cubic(0.3, 1.4, 0.6, 1, Ease.p(t, 0.5, 0.45))), showRays: false)
+                              ribbon: max(0, Ease.cubic(0.3, 1.4, 0.6, 1, Ease.p(t, 0.5, 0.45))), showRays: false, time: t)
             }
         }
         fadeIn(s, t, 0.6) { $0.T("Yeni rozet: \(b.name)", 120, 160, 15, 800, th.ink) }
@@ -518,6 +543,16 @@ enum MomentArt {
             AvatarArt.paw(g, 196, 76, bird: bird, scale: 1.8, color: .white)
         }
         fadeIn(s, t, 1.15) { $0.T("İlk Adım rozeti senin", 120, 30, 15, 700, th.ink) }
+    }
+
+    /// Rozet açılışındaki konfetinin eğrisi.
+    private static func confettiCurve(_ x: Double) -> Double { Ease.cubic(0.2, 0.8, 0.3, 1, x) }
+
+    /// CSS `blink`: 0,25 → 1 → 0,25, ease-in-out, sürekli. `delay` dolana kadar tam görünür.
+    static func blink(_ t: Double, period: Double, delay: Double = 0) -> Double {
+        if t < delay { return 1 }
+        let u = ((t - delay) / period).truncatingRemainder(dividingBy: 1)
+        return Ease.frames(u, [(0, 0.25), (0.5, 1), (1, 0.25)], Ease.inOut)
     }
 
     private static func ring(_ s: Sketch, _ t: Double, _ delay: Double, _ dur: Double, _ c: RGBA, _ width: Double) {
@@ -610,19 +645,21 @@ enum MomentArt {
             s.E(110, 254, 16 * k, 4 * k, nil, RGBA("#7cc6dc").alpha(1 - rp), sw: 2.2 * k)
         }
         for b in [(96.0, 0.95, -10.0), (112, 1.05, 8), (124, 1.15, -4), (104, 1.25, 12), (118, 1.35, -12)] {
-            let u = Ease.out(Ease.p(t, b.1, 1))
-            if u <= 0 || u >= 1 { continue }
+            let raw = Ease.p(t, b.1, 1)
+            if raw <= 0 || raw >= 1 { continue }
+            let u = Ease.out(raw)
             let radius = 4 + b.0.truncatingRemainder(dividingBy: 3)
             s.C(b.0 + b.2 * u, 252 - 70 * u, radius, "#ffffff99", "#7cc6dc", sw: 1.4,
-                op: Ease.keys(u, [(0, 0), (0.2, 1), (1, 0)]))
+                op: Ease.frames(raw, [(0, 0), (0.2, 1), (1, 0)], Ease.out))
         }
         for p in [(64.0, 186.0, 1.5), (160, 206, 1.62), (146, 170, 1.74), (70, 262, 1.86)] {
             twinkle(s, t, p.2, p.0, p.1, 7, .white)
         }
-        let st = Ease.cubic(0.3, 1.3, 0.5, 1, Ease.p(t, 1.75, 0.5))
+        let st = Ease.p(t, 1.75, 0.5)
         if st > 0 {
-            let k = Ease.keys(min(1, st), [(0, 2.2), (0.6, 0.92), (1, 1)])
-            s.G(Affine.translate(160, 150).scaled(k).rotated(-12), op: min(1, st * 1.7)) { g in
+            let press: (Double) -> Double = { Ease.cubic(0.3, 1.3, 0.5, 1, $0) }
+            let k = Ease.frames(st, [(0, 2.2), (0.6, 0.92), (1, 1)], press)
+            s.G(Affine.translate(160, 150).scaled(k).rotated(-12), op: min(1, Ease.frames(st, [(0, 0), (0.6, 1), (1, 1)], press))) { g in
                 g.C(0, 0, 24, "#17855a", OL, sw: 1.6)
                 g.C(0, 0, 19, nil, .white, sw: 1.2, op: 0.7)
                 g.T("TEMİZ", 0, -2, 10, 800, .white)
@@ -631,8 +668,11 @@ enum MomentArt {
         }
         var supporter = look
         supporter.items.back = tier.capeKey
+        // Pelerin 2,5. saniyeden sonra iki kez dalgalanır (0,8 sn, ease-in-out).
+        let flutter = t >= 2.5 && t < 4.1
+            ? Ease.frames(((t - 2.5) / 0.8).truncatingRemainder(dividingBy: 1), [(0, 0), (0.5, 1), (1, 0)], Ease.inOut) : 0
         popIn(s, t, 2.0, 0.5, 38, 322) { g in
-            g.G(Affine.translate(38, 311.5).scaled(0.3)) { AvatarArt.animal($0, supporter, 0, 0, .happy) }
+            g.G(Affine.translate(38, 311.5).scaled(0.3)) { AvatarArt.animal($0, supporter, 0, 0, .happy, capeFlutter: flutter) }
         }
     }
 }

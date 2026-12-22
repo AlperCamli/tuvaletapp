@@ -63,7 +63,8 @@ struct ListScreen: View {
         }
         .chainRefresh {
             await store.chainRefresh()
-            if !store.offline { store.showToast("Az önce güncellendi") }
+        } finished: {
+            store.finishChainRefresh()
         }
     }
 }

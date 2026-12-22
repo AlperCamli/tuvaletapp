@@ -88,6 +88,8 @@ final class AppStore: ObservableObject {
 
     @Published private(set) var toast: String?
 
+    /// Zincirle başlatılan son yenileme sunucudan veri getirdi mi.
+    private var chainSynced = false
     private var toastTask: Task<Void, Never>?
     private var profileSync: Task<Void, Never>?
     private var cancellables: Set<AnyCancellable> = []
@@ -258,16 +260,17 @@ final class AppStore: ObservableObject {
         Task { try? await service.submitReply(reviewID: review.id, text: trimmed) }
     }
 
-    func sendReport(for place: Place, text: String) {
+    /// Durum bildirimini yayınlar. Kazanılan rozetler, teşekkür animasyonu bitince `announce` ile duyurulur.
+    func sendReport(for place: Place, text: String) -> StatusReportOutcome {
         let kind = MockData.reportOptions.first { $0.text == text }?.kind ?? .warn
         let existing = myReports[place.id] ?? []
         let status = LiveStatus(id: "\(place.id)-m\(existing.count)", text: text, kind: kind, ago: "Az önce",
                                 expiresIn: "3 sa sonra kalkar", confirmations: 1, isMine: true)
         myReports[place.id] = [status] + existing
         user.sentReports += 1
-        showToast(offline ? "Bağlantı gelince gönderilecek." : "Bildirimin 3 saat boyunca görünecek.")
-        announce(game.recordStatusReport(text: text, at: Date()))
+        let outcome = game.recordStatusReport(text: text, placeID: place.id, at: Date())
         Task { try? await service.submitStatusReport(placeID: place.id, text: text) }
+        return outcome
     }
 
     /// Puanlamayı kaydeder; oynayacak animasyonu ve kazanılanları döndürür.
@@ -292,7 +295,7 @@ final class AppStore: ObservableObject {
     }
 
     /// Animasyonsuz kazanılan rozeti kısa bir bildirimle duyurur; rozet profilde “yeni” olarak bekler.
-    private func announce(_ badges: [String]) {
+    func announce(_ badges: [String]) {
         guard let key = badges.first, let badge = GameCatalog.badge(key) else { return }
         showToast("Yeni rozet: \(badge.name). Profilinde seni bekliyor.")
     }
@@ -319,12 +322,22 @@ final class AppStore: ObservableObject {
 
     /// Zinciri çekerek yenileme.
     func chainRefresh() async {
+        chainSynced = false
         if offline {
             showToast("Bağlantı yok. Liste yenilenemedi.")
             return
         }
+        let before = lastSync
         await load(around: location.coordinate ?? anchor)
-        announce(game.recordChainRefresh(at: Date()))
+        chainSynced = lastSync != before
+    }
+
+    /// Girdap durup içerik yerine dönerken: yenilemeyi sayar ve sonucu yazar.
+    func finishChainRefresh() {
+        guard chainSynced else { return }
+        chainSynced = false
+        let fresh = game.recordChainRefresh(at: Date())
+        if fresh.isEmpty { showToast("Az önce güncellendi", seconds: 1.6) } else { announce(fresh) }
     }
 
     func avatarTapped() {
@@ -401,11 +414,11 @@ final class AppStore: ObservableObject {
 
     // MARK: Diğer
 
-    func showToast(_ text: String) {
+    func showToast(_ text: String, seconds: Double = 2.6) {
         toastTask?.cancel()
         withAnimation(.easeOut(duration: 0.2)) { toast = text }
         toastTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(2.6))
+            try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
             withAnimation(.easeIn(duration: 0.2)) { self?.toast = nil }
         }

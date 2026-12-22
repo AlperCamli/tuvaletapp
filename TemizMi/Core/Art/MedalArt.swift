@@ -67,11 +67,16 @@ enum MedalArt {
         SVGPath.parse("M\(x) \(y - r)Q\(x + r * 0.18) \(y - r * 0.18) \(x + r) \(y)Q\(x + r * 0.18) \(y + r * 0.18) \(x) \(y + r)Q\(x - r * 0.18) \(y + r * 0.18) \(x - r) \(y)Q\(x - r * 0.18) \(y - r * 0.18) \(x) \(y - r)Z")
     }
 
-    private static func rays(_ s: Sketch, _ color: RGBA, _ cy: Double) {
+    /// Işınlar 9 saniyede bir tur, saat yönünün tersine döner.
+    private static func rays(_ s: Sketch, _ color: RGBA, _ cy: Double, _ time: Double) {
+        let turn = -360 * (time / 9).truncatingRemainder(dividingBy: 1)
         for i in 0..<12 {
-            s.G(.rotate(Double(i) * 30, 32, cy)) { $0.P("M32 0.5v5", nil, color, sw: 2.4) }
+            s.G(.rotate(Double(i) * 30 + turn, 32, cy)) { $0.P("M32 0.5v5", nil, color, sw: 2.4) }
         }
     }
+
+    /// Parıltısı ya da dönen ışınları olan rozetler; Nadir madalya durağandır.
+    static func isAnimated(_ r: Rarity) -> Bool { r != .nadir }
 
     private static func tails(_ s: Sketch, _ cy: Double, _ a: RGBA, _ b: RGBA) {
         s.P("M26 \(cy + 8)L19 60L26 56.5L30 62L32.5 \(cy + 12)Z", a, OL, sw: 1.6)
@@ -83,9 +88,11 @@ enum MedalArt {
     }
 
     /// 64x64 kutuda rozet. `secret`: koşulu gizli rozet, soru işaretiyle çizilir.
+    /// `time` verilirse parıltı 2,4 saniyede bir yanıp söner ve ışınlar döner; verilmezse durağan kare.
     /// `ribbon`: kurdelenin açılma oranı (rozet açılışında 0'dan 1'e). `showRays`: açılışta madalyanın kendi ışınları gizlenir.
     static func draw(_ s: Sketch, rarity r: Rarity, category: BadgeCategory, secret: Bool = false,
-                     ribbon: Double = 1, showRays: Bool = true) {
+                     ribbon: Double = 1, showRays: Bool = true, time: Double? = nil) {
+        let shim = time.map { MomentArt.blink($0, period: 2.4) }
         // Kurdele üst kenarından aşağı doğru açılır.
         func unfurl(_ top: Double, _ body: (Sketch) -> Void) {
             if ribbon <= 0 { return }
@@ -106,7 +113,7 @@ enum MedalArt {
             s.C(32, 32, 18, nil, OL, sw: 1.2, grad: enamel)
             placeGlyph(s, cat, 0.72, 32)
             s.P("M19.5 26A13.5 13.5 0 0 1 28 18.8", nil, .white, sw: 2.4, op: 0.6)
-            s.add(star4(50, 12, 5.5), .white, nil, sw: 0, op: 1)
+            s.add(star4(50, 12, 5.5), .white, nil, sw: 0, op: shim ?? 1)
         case .nadir:
             unfurl(36) { tails($0, 28, m.r1, m.r2) }
             s.C(32, 28, 21, m.c, OL, sw: 1.6)
@@ -131,7 +138,7 @@ enum MedalArt {
             s.C(32, 28, 15, m.d, OL, sw: 1.4)
             s.C(32, 28, 12.6, nil, .white, sw: 1, op: 0.5)
             placeGlyph(s, cat, 0.58, 28)
-            s.add(star4(48, 9, 4.5), .white, nil, sw: 0, op: 1)
+            s.add(star4(48, 9, 4.5), .white, nil, sw: 0, op: shim ?? 1)
         case .efsanevi:
             var hex: [PathSeg] = []
             for i in 0..<6 {
@@ -141,13 +148,13 @@ enum MedalArt {
             }
             hex.append(.close)
             let crystal = Paint.linear([GradStop(offset: 0, color: "#ff7ab0"), GradStop(offset: 1, color: "#7c4dff")], x1: 0, y1: 0, x2: 1, y2: 1)
-            if showRays { rays(s, "#e04f8a", 30) }
+            if showRays { rays(s, "#e04f8a", 30, time ?? 0) }
             unfurl(38) { tails($0, 30, m.r1, m.r2) }
             s.add(hex, nil, OL, sw: 1.6, op: 1, grad: crystal)
             s.P("M32 8L32 52M13 19L51 41M51 19L13 41", nil, .white, sw: 1, op: 0.28)
             s.C(32, 30, 13.5, m.d)
             placeGlyph(s, cat, 0.58, 30)
-            s.C(23, 20, 2.6, .white, op: 0.85)
+            s.C(23, 20, 2.6, .white, op: shim ?? 0.85)
         case .mitik:
             var spikes: [PathSeg] = []
             for i in 0..<32 {
@@ -160,7 +167,7 @@ enum MedalArt {
             let gold = Paint.linear([GradStop(offset: 0, color: "#fff1a8"), GradStop(offset: 0.5, color: "#f6c937"),
                                      GradStop(offset: 1, color: "#d99a12")], x1: 0, y1: 0, x2: 1, y2: 1)
             s.C(32, 28, 29, "#f6c937", op: 0.22)
-            if showRays { rays(s, m.c, 28) }
+            if showRays { rays(s, m.c, 28, time ?? 0) }
             unfurl(36) { tails($0, 28, m.r1, m.r2) }
             for side in [-1.0, 1.0] {
                 for i in 0..<5 {
@@ -176,13 +183,13 @@ enum MedalArt {
             s.C(32, 28, 16, m.d)
             s.C(32, 28, 16, nil, .white, sw: 1, op: 0.5)
             placeGlyph(s, cat, 0.66, 28)
-            s.add(star4(51, 9, 5), .white, nil, sw: 0, op: 1)
+            s.add(star4(51, 9, 5), .white, nil, sw: 0, op: shim ?? 1)
         }
     }
 
-    static func medal(_ badge: BadgeDef, secret: Bool = false) -> Drawing {
+    static func medal(_ badge: BadgeDef, secret: Bool = false, time: Double? = nil) -> Drawing {
         let s = Sketch()
-        draw(s, rarity: badge.rarity, category: badge.category, secret: secret)
+        draw(s, rarity: badge.rarity, category: badge.category, secret: secret, time: time)
         let label = secret ? "Gizli rozet" : "\(badge.name), \(badge.rarity.name) \(badge.rarity.medalName.lowercased(with: Locale(identifier: "tr")))"
         return Drawing(width: 64, height: 64, nodes: s.nodes, label: label)
     }

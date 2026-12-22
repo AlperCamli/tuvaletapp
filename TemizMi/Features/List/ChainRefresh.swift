@@ -6,8 +6,16 @@ extension View {
     /// B7 "Zinciri çek, yenile": bir ScrollView'a eklenir. İçerik en üstteyken aşağı çekilince sifon
     /// zinciri uzar; 70 pt'yi geçip bırakınca girdap döner, su kartların arkasında akar ve `action` çalışır.
     /// iOS 17'de ölçüm için kaydırılan içeriğin köküne `.pullProbe()` eklenmelidir.
-    func chainRefresh(action: @escaping () async -> Void) -> some View {
-        modifier(ChainRefreshModifier(action: action))
+    /// `finished` içerik yerine dönerken çağrılır.
+    func chainRefresh(action: @escaping () async -> Void, finished: @escaping () -> Void = {}) -> some View {
+        modifier(ChainRefreshModifier(action: action, finished: finished))
+    }
+
+    /// B7'nin haritadaki hali: harita kendi hareketlerini korusun diye zincir, alttaki kart aşağı
+    /// çekilince kartın yerinden sarkar. Bırakınca kart 64 pt aşağıda bekler ve yenileme çalışır.
+    func chainPullCard(enabled: Bool = true, action: @escaping () async -> Void,
+                       finished: @escaping () -> Void = {}) -> some View {
+        modifier(ChainPullCardModifier(enabled: enabled, action: action, finished: finished))
     }
 
     /// Kaydırılan içeriğin köküne eklenir; içeriğin üst kenarının konumunu bildirir.
@@ -30,6 +38,7 @@ struct ChainRefreshModifier: ViewModifier {
     static let space = "zincir"
 
     let action: () async -> Void
+    let finished: () -> Void
 
     /// İçeriğin en üstten aşağı kaydığı mesafe.
     @State private var pull: CGFloat = 0
@@ -117,6 +126,89 @@ struct ChainRefreshModifier: ViewModifier {
             draining = true
             // Prototipteki geri dönüş: 0,35 sn, hafifçe taşarak.
             withAnimation(.spring(response: 0.35, dampingFraction: 0.62)) { refreshing = false }
+            finished()
+            UIAccessibility.post(notification: .announcement, argument: "Yenilendi")
+            try? await Task.sleep(for: .milliseconds(700))
+            draining = false
+        }
+    }
+}
+
+// MARK: Haritadaki kart
+
+/// Kart parmakla 0,55 oranında, en çok 110 pt iner; altından zincir ve su görünür.
+private struct ChainPullCardModifier: ViewModifier {
+    static let dragFactor: CGFloat = 0.55
+    static let maxPull: CGFloat = 110
+
+    let enabled: Bool
+    let action: () async -> Void
+    let finished: () -> Void
+
+    @State private var pull: CGFloat = 0
+    @State private var refreshing = false
+    @State private var draining = false
+    @GestureState private var dragging = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .offset(y: refreshing ? ChainPull.refreshGap : pull)
+            .background {
+                if refreshing || draining || pull > 0 {
+                    ZStack(alignment: .top) {
+                        Theme.bg
+                        RefreshWater(pull: pull, isRefreshing: refreshing, isDraining: draining)
+                        ChainPull(pull: pull, isRefreshing: refreshing)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                }
+            }
+            // Kısa dokunuşlar karttaki düğmelere gider; 12 pt'den uzun çekiş zinciri uzatır.
+            .highPriorityGesture(drag, including: enabled ? .all : .subviews)
+            .onChange(of: dragging) { _, active in
+                if !active { released() }
+            }
+            .accessibilityAction(named: "Yenile") { if enabled { flush() } }
+    }
+
+    private var drag: some Gesture {
+        DragGesture(minimumDistance: 12, coordinateSpace: .global)
+            .updating($dragging) { _, active, _ in active = true }
+            .onChanged { value in
+                guard !refreshing else { return }
+                let next = min(Self.maxPull, max(0, value.translation.height * Self.dragFactor))
+                // Eşik geçilince hafif bir tık.
+                if next > ChainPull.threshold, pull <= ChainPull.threshold {
+                    UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+                }
+                pull = next
+            }
+    }
+
+    private func released() {
+        guard !refreshing else { return }
+        if pull > ChainPull.threshold {
+            flush()
+        } else if pull > 0 {
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.62)) { pull = 0 }
+        }
+    }
+
+    private func flush() {
+        guard !refreshing else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
+            refreshing = true
+            pull = 0
+        }
+        Task { @MainActor in
+            async let work: Void = action()
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 600 : 1500))
+            await work
+            draining = true
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.62)) { refreshing = false }
+            finished()
             UIAccessibility.post(notification: .announcement, argument: "Yenilendi")
             try? await Task.sleep(for: .milliseconds(700))
             draining = false

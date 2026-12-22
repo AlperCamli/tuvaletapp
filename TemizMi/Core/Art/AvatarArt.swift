@@ -355,7 +355,7 @@ enum AvatarArt {
 
     /// Hayvanı baş merkezi (cx, cy) olacak biçimde çizer. Gövde 42 birim aşağıdadır.
     static func animal(_ s: Sketch, _ look: AvatarLook, _ cx: Double, _ cy: Double, _ m: Mood,
-                       feet: Bool = true, binoculars: Bool = false, headTilt: Double = 0) {
+                       feet: Bool = true, binoculars: Bool = false, headTilt: Double = 0, capeFlutter: Double = 0) {
         let whole = s
         let a = look.animal
         let pl = palette(look)
@@ -368,7 +368,15 @@ enum AvatarArt {
         let by = cy + 42, hy = cy
         let r: Double = a == .baykus ? 23 : 22
 
-        if let back = it.back { cape(s, back, cx, by) }
+        if let back = it.back {
+            if capeFlutter > 0 {
+                // Pelerin üst kenarının ortasından savrulur: en açık anda skewX(-7°) ve 1,06 kat genişlik.
+                let sway = Affine(c: tan(-7 * capeFlutter * .pi / 180)).scaled(1 + 0.06 * capeFlutter, 1)
+                s.G(Affine.translate(cx, by - 21).then(sway).translated(-cx, -(by - 21))) { cape($0, back, cx, by) }
+            } else {
+                cape(s, back, cx, by)
+            }
+        }
 
         if a == .kedi {
             let tail = "M\(cx + 20) \(by + 12)q30 -2 24 -34"
@@ -708,6 +716,19 @@ enum AvatarArt {
         let s = Sketch()
         animal(s, look, 100, 62, mood, feet: false)
         return Drawing(x: 56, y: 14, width: 88, height: 88, nodes: s.nodes, label: look.summary)
+    }
+
+    /// Rozet ve unvan sayfasında yukarıdan bakan avatar: baş ve omuzlar.
+    static func watcher(_ look: AvatarLook, mood: Mood) -> Drawing {
+        let s = Sketch()
+        animal(s, look, 100, 62, mood, feet: false)
+        return Drawing(x: 58, y: 22, width: 84, height: 70, nodes: s.nodes, label: look.summary)
+    }
+
+    /// Avatarın rozetin bulunduğu sütuna eğilme açısı (dört sütunlu ızgara).
+    static func watcherTilt(index: Int?) -> Double {
+        guard let index else { return 0 }
+        return [-14.0, -6, 6, 14][index % 4]
     }
 
     /// Hayvanın tamamı, sahnesiz.

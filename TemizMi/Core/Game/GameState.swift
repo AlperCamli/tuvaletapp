@@ -77,6 +77,12 @@ struct RatingOutcome: Equatable, Sendable {
     var dropsEarned = 0
 }
 
+struct StatusReportOutcome: Equatable, Sendable {
+    /// Haberci rozetine ve Damla'ya sayıldı mı.
+    var counted: Bool
+    var newBadges: [String]
+}
+
 struct SupportOutcome: Equatable, Sendable {
     var tier: SupportTier
     var tierChanged: Bool
@@ -126,6 +132,8 @@ struct GameState: Codable, Equatable, Sendable {
     var purchasedPatterns: [String] = []
     var reportDayKey = ""
     var reportsToday = 0
+    /// Yer → sayılan son durum bildirimi. Eski kayıtlarda bulunmadığı için isteğe bağlıdır.
+    var lastReports: [String: Date]?
 
     var supportCount = 0
     var hearts = 0
@@ -375,7 +383,12 @@ struct GameState: Codable, Equatable, Sendable {
                              dropsEarned: gained)
     }
 
-    mutating func recordStatusReport(text: String, at date: Date) -> [String] {
+    /// Aynı yere 30 dakika içinde yapılan ikinci bildirim yayınlanır ama sayılmaz (B3).
+    mutating func recordStatusReport(text: String, placeID: String, at date: Date) -> StatusReportOutcome {
+        var recent = (lastReports ?? [:]).filter { date.timeIntervalSince($0.value) < GameRules.reportCooldown }
+        if recent[placeID] != nil { return StatusReportOutcome(counted: false, newBadges: []) }
+        recent[placeID] = date
+        lastReports = recent
         statusReports += 1
         let key = GameRules.dayKey(date)
         if reportDayKey != key {
@@ -386,7 +399,7 @@ struct GameState: Codable, Equatable, Sendable {
         if reportsToday <= GameCatalog.dropReportCap { drops += GameCatalog.dropsPerReport }
         let lowered = text.lowercased(with: Locale(identifier: "tr"))
         if lowered.contains("kağıt") || lowered.contains("kâğıt") { paperReports += 1 }
-        return awardBadges(at: date)
+        return StatusReportOutcome(counted: true, newBadges: awardBadges(at: date))
     }
 
     mutating func recordChainRefresh(at date: Date) -> [String] {
@@ -490,6 +503,9 @@ struct GameState: Codable, Equatable, Sendable {
 }
 
 enum GameRules {
+    /// Aynı yere yeniden sayılan durum bildirimi için gereken süre.
+    static let reportCooldown: TimeInterval = 30 * 60
+
     static var calendar: Calendar {
         var c = Calendar(identifier: .gregorian)
         c.firstWeekday = 2

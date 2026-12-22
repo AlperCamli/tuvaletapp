@@ -46,11 +46,25 @@ final class ArtDump: XCTestCase {
                 for i in 0..<10 { try write("\(name)-\(i)", art.frame(at: span * Double(i + 1) / 10, theme: .light)) }
             }
             for i in 0..<10 { try write("d-first-\(i)", Moment.firstStep(bird: false).frame(at: 0.15 * Double(i + 1), theme: .light)) }
-            for (name, kind, look) in [("d-hop", AvatarReaction.hop, looks[1]), ("d-nod", .nod, looks[2]), ("d-shake", .shake, looks[4])] {
+            for (name, kind, look) in [("d-hop", AvatarReaction.hop, looks[1]), ("d-nod", .nod, looks[2]), ("d-shake", .shake, looks[4]),
+                                      ("d-taphop", .tapHop, looks[0]), ("d-dizzy", .dizzy, looks[3])] {
                 for i in 0..<10 {
                     try write("\(name)-\(i)", AvatarArt.scene(look, mood: kind == .shake ? .sad : .happy, reaction: kind, time: kind.totalDuration * Double(i + 1) / 11))
                 }
             }
+            for i in 0..<10 {
+                let t = Double(i + 1) / 10
+                try write("d-report-\(i)", StatusReportArt.frame(at: 1.35 * t, theme: .light))
+                try write("k-report-\(i)", StatusReportArt.frame(at: 1.35 * t, theme: .dark))
+                // Pelerin dalgası yakından: 2,5–3,3. saniyeler.
+                var d = Moment.supporterThanks(tier: .altin, look: looks[1]).frame(at: 2.5 + 0.8 * t, theme: .light)
+                (d.x, d.y, d.width, d.height) = (18, 285, 40, 50)
+                try write("d-cape-\(i)", d)
+                for (name, key) in [("yaygin", "kasif"), ("epik", "cilgin"), ("efsanevi", "maraton"), ("mitik", "sampiyon")] {
+                    try write("d-medal-\(name)-\(i)", MedalArt.medal(GameCatalog.badge(key)!, time: 2.4 * t))
+                }
+            }
+            for (i, look) in looks.enumerated() { try write("watcher\(i)", AvatarArt.watcher(look, mood: i % 2 == 0 ? .wow : .happy)) }
             for (name, m) in moments {
                 for i in 0..<10 {
                     let t = m.duration * Double(i + 1) / 10
