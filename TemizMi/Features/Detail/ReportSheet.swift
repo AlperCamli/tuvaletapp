@@ -37,12 +37,12 @@ struct ReportSheet: View {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Şu an nasıl?").font(.app(22, .extraBold)).accessibilityAddTraits(.isHeader)
-                        Text("\(place.name) · bildirimin 3 saat boyunca herkese görünür, sonra kendiliğinden kalkar.")
+                        Text("\(place.name) · bildirimin \(StatusReport.visibleHours) saat boyunca herkese görünür, sonra kendiliğinden kalkar.")
                             .font(.app(14))
                             .foregroundStyle(Theme.muted)
                     }
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
-                        ForEach(MockData.reportOptions, id: \.text) { option in
+                        ForEach(StatusReport.options, id: \.text) { option in
                             Chip(title: option.text, isOn: picked == option.text, fill: true, cornerRadius: 14, minHeight: 48) {
                                 picked = picked == option.text ? nil : option.text
                             }
@@ -79,7 +79,7 @@ struct ReportSheet: View {
                 .font(.app(13, .bold))
                 .foregroundStyle(Theme.okInk)
         case .tooFar(let meters):
-            Text("Durum bildirmek için tuvalete 100 m’den yakın olmalısın. Şu an yaklaşık \(Fmt.distance(meters)) uzaktasın.")
+            Text("Durum bildirmek için tuvalete \(ProximityRule.meters) m’den yakın olmalısın. Şu an yaklaşık \(Fmt.distance(meters)) uzaktasın.")
                 .font(.app(13, .bold))
                 .foregroundStyle(Theme.warnInk)
         case .unknown:
@@ -136,7 +136,7 @@ private struct ReportSentView: View {
 
     private var note: String {
         if offline { return "Bağlantı gelince gönderilecek." }
-        let visible = "Bildirimin 3 saat boyunca görünecek."
+        let visible = "Bildirimin \(StatusReport.visibleHours) saat boyunca görünecek."
         return counted ? visible : visible + " Aynı yere 30 dakika içinde ikinci bildirim rozetlere sayılmaz."
     }
 

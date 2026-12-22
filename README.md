@@ -47,7 +47,7 @@ Uygulama veriye yalnızca `Services/ToiletService.swift` içindeki protokol üze
 | --- | --- |
 | `fetchPlaces(near:)` | Konumun çevresindeki tuvaletler (puan, mesafe, canlı durum, yorumlar) |
 | `submitRating(placeID:answers:)` | Puanlama formu; gizlenen soruların cevapları ayıklanmış gelir |
-| `submitStatusReport(placeID:text:)` | 3 saat görünen canlı durum |
+| `submitStatusReport(placeID:text:)` | 2 saat görünen canlı durum |
 | `submitReply(reviewID:text:)` | Yoruma yanıt |
 | `submitVote(targetID:value:)` | Yorum ya da yanıt oyu (1, -1, 0) |
 | `fetchSupportSummary()` | Destek ekranındaki aylık masraf özeti |
@@ -61,7 +61,7 @@ Uygulama veriye yalnızca `Services/ToiletService.swift` içindeki protokol üze
 Yapılacaklar:
 
 1. `ToiletService`'i uygulayan bir API istemcisi yaz ve `App/TemizMiApp.swift` içinde `MockToiletService()` yerine onu ver.
-2. `App/AppConfig.swift` içinde `demoMode = false` yap. Bu, 100 m yakınlık şartını gerçek konumla
+2. `App/AppConfig.swift` içinde `demoMode = false` yap. Bu, 150 m yakınlık şartını gerçek konumla
    denetler ve Ayarlar'daki "Demo" bölümünü gizler.
 3. Örnek veride metin olarak duran alanlar (`"12 dk önce"`, `"Açık · 22:00’ye kadar"` gibi) için
    sunucudan tarih/saat gelecekse `Core/Models.swift` içindeki alanları güncelle.
@@ -84,6 +84,8 @@ Onaylanan "Oyunlaştırma planı"nın ön yüzü. Seviye ve XP yok; seri (su dam
   Avatara dokununca zıplar ve ses çıkarır, 1,3 saniyede dört dokunuşta başı döner (D8, `AvatarTapTracker`).
 - **Durum bildirimi (B3):** bildirince pinden halkalar yayılır ve "+1 Haberci" yükselir
   (`Core/Art/StatusReportArt.swift`). Aynı yere 30 dakika içinde ikinci bildirim yayınlanır ama sayılmaz.
+  Altı seçenek (Temiz, Kâğıt yok, Sabun yok, Kalabalık, Bozuk, Kapalı) ve 2 saatlik görünme süresi `Core/StatusReport.swift`
+  içindedir; puan ve bildirim için 150 m yakınlık şartı da aynı dosyadaki `ProximityRule` ile belirlenir.
 - **Rozetler:** 10 kategoride 46 rozet, 5 nadirlik kademesi, her kademenin ayrı biçimi ve kurdelesi.
   Kazanılmış rozetin parıltısı yanıp söner. Rozet ve unvan sayfalarında avatar yukarıdan bakar, dokunulan
   rozete eğilir ve konuşur (`DesignSystem/WatcherView.swift`).

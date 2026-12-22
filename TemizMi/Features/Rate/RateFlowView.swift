@@ -33,11 +33,11 @@ struct RateFlowView: View {
                     form(verifiedMeters: meters)
                 case .tooFar(let meters):
                     blocked(title: "Biraz uzaktasın",
-                            message: "Puanlar güvenilir kalsın diye sadece tuvalete 100 m’den yakınken puan verilebiliyor. Şu an yaklaşık \(Fmt.distance(meters)) uzaktasın.",
+                            message: "Puanlar güvenilir kalsın diye sadece tuvalete \(ProximityRule.meters) m’den yakınken puan verilebiliyor. Şu an yaklaşık \(Fmt.distance(meters)) uzaktasın.",
                             note: "Ziyaretin az önce bittiyse, “Nasıldı?” bildirimi 2 saat boyunca açık kalır.")
                 case .unknown:
                     blocked(title: "Konumunu göremiyorum",
-                            message: "Puanlar güvenilir kalsın diye sadece tuvalete 100 m’den yakınken puan verilebiliyor. Bunun için konum izni gerekiyor.",
+                            message: "Puanlar güvenilir kalsın diye sadece tuvalete \(ProximityRule.meters) m’den yakınken puan verilebiliyor. Bunun için konum izni gerekiyor.",
                             note: "Konum iznini Ayarlar’dan açabilirsin.")
                 }
             }
@@ -436,7 +436,7 @@ struct ThanksView: View {
                 if score <= 2 {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Şu an bir sorun mu var?").font(.app(15, .bold))
-                        Text("Kâğıt, sabun ya da su yoksa bildir. 3 saat boyunca herkes görür.")
+                        Text("Kâğıt ya da sabun yoksa bildir. \(StatusReport.visibleHours) saat boyunca herkes görür.")
                             .font(.app(13))
                             .foregroundStyle(Theme.muted)
                         Button("Durum bildir") { reportOpen = true }

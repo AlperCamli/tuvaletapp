@@ -25,7 +25,7 @@ private struct StoryIntro: View {
         Chapter(id: 0, icon: "book.closed", title: "Hikâyemiz",
                 text: "Her şey basit bir soruyla başladı: “Yakında temiz bir tuvalet var mı?” Şehirde bu sorunun cevabını bilen tek kişi, oradan az önce çıkandır. Biz de o kişiyi sonrakiyle buluşturmak istedik."),
         Chapter(id: 1, icon: "map", title: "Proje",
-                text: "Temiz mi?, yakındaki tuvaletleri az önce kullananların puanıyla gösteren gönüllü bir harita. Puanlar yerinde verilir, canlı durumlar birkaç saatte kendiliğinden kalkar. Reklam yok, verini satmıyoruz."),
+                text: "Temiz mi?, yakındaki tuvaletleri az önce kullananların puanıyla gösteren gönüllü bir harita. Puanlar yerinde verilir, canlı durumlar \(StatusReport.visibleHours) saatte kendiliğinden kalkar. Reklam yok, verini satmıyoruz."),
         Chapter(id: 2, icon: "sparkles", title: "Amacımız",
                 text: "Temiz ve erişilebilir tuvalet herkesin hakkı. Ebeveynler, yaşlılar, engelliler, yolda olan herkes nereye gideceğini önceden bilsin; iyi bakılan yerler de hak ettiği ilgiyi görsün istiyoruz."),
     ]

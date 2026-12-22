@@ -8,7 +8,7 @@ protocol ToiletService: Sendable {
     func fetchPlaces(near center: Coordinate) async throws -> [Place]
     /// Gizlenen sorulardan arındırılmış puanlama formu.
     func submitRating(placeID: String, answers: RatingAnswers) async throws
-    /// 3 saat görünen canlı durum bildirimi.
+    /// 2 saat görünen canlı durum bildirimi.
     func submitStatusReport(placeID: String, text: String) async throws
     func submitReply(reviewID: String, text: String) async throws
     /// `value`: 1 faydalı, -1 faydalı değil, 0 oy geri alındı. `targetID` yorum ya da yanıt kimliği.

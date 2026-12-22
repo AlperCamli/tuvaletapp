@@ -34,7 +34,7 @@ struct OnboardingView: View {
             VStack(alignment: .leading, spacing: 14) {
                 point(1, "Hesap gerekmez.", "Aç, haritaya bak, yürü.")
                 point(2, "Puanlar konumla doğrulanır.", "Sadece orada olanlar puan verebilir.")
-                point(3, "Canlı durum.", "“Şu an kapalı”, “Sabun bitti” gibi bildirimler birkaç saat görünür.")
+                point(3, "Canlı durum.", "“Kapalı”, “Sabun yok” gibi bildirimler \(StatusReport.visibleHours) saat görünür.")
             }
             Spacer(minLength: 12)
             Text("Konumunu sadece en yakın tuvaletleri göstermek ve puanını doğrulamak için kullanırız.")

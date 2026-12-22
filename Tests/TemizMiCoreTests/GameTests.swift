@@ -386,8 +386,8 @@ final class GameTests: XCTestCase {
     func testSecondReportWithinHalfHourIsNotCounted() {
         var g = GameState()
         let start = date(2026, 6, 1, 12)
-        XCTAssertTrue(g.recordStatusReport(text: "Kağıt bitti", placeID: "a", at: start).counted)
-        XCTAssertFalse(g.recordStatusReport(text: "Kağıt bitti", placeID: "a", at: start.addingTimeInterval(29 * 60)).counted)
+        XCTAssertTrue(g.recordStatusReport(text: "Kâğıt yok", placeID: "a", at: start).counted)
+        XCTAssertFalse(g.recordStatusReport(text: "Kâğıt yok", placeID: "a", at: start.addingTimeInterval(29 * 60)).counted)
         XCTAssertEqual(g.statusReports, 1)
         XCTAssertEqual(g.paperReports, 1)
         XCTAssertEqual(g.drops, 3)
@@ -406,7 +406,7 @@ final class GameTests: XCTestCase {
 
     func testStatusReportSceneTiming() {
         XCTAssertEqual(StatusReportArt.message(for: "Temiz"), "Temiz diye bildirdin · az önce. Teşekkürler!")
-        XCTAssertEqual(StatusReportArt.message(for: "Su yok"), "“Su yok” bildirildi · az önce. Teşekkürler!")
+        XCTAssertEqual(StatusReportArt.message(for: "Bozuk"), "“Bozuk” bildirildi · az önce. Teşekkürler!")
         XCTAssertEqual(StatusReportArt.toast(at: 0.1).opacity, 0)
         XCTAssertEqual(StatusReportArt.toast(at: 0.4), BubbleMotion.Frame())
         XCTAssertEqual(StatusReportArt.plus(at: 0.55).opacity, 1, accuracy: 0.001)
@@ -462,5 +462,44 @@ final class GameTests: XCTestCase {
         XCTAssertEqual(svg(2.9), svg(3.7), "iki dalgalanma aynıdır")
         XCTAssertEqual(moment.haptics.map(\.kind), [.success, .success])
         XCTAssertEqual(Moment.bubbles(score: 4).haptics.count, 3)
+    }
+
+    // MARK: Plandaki durum ve yakınlık kuralları
+
+    func testReportOptionsMatchPlan() {
+        XCTAssertEqual(StatusReport.options.map(\.text), ["Temiz", "Kâğıt yok", "Sabun yok", "Kalabalık", "Bozuk", "Kapalı"])
+        XCTAssertEqual(StatusReport.options.filter { $0.kind == .ok }.map(\.text), ["Temiz"])
+        // Kâğıt Avcısı yalnızca "Kâğıt yok" bildirimini sayar.
+        for option in StatusReport.options {
+            var g = GameState()
+            _ = g.recordStatusReport(text: option.text, placeID: "a", at: date(2026, 6, 1, 12))
+            XCTAssertEqual(g.paperReports, option.text == "Kâğıt yok" ? 1 : 0, option.text)
+        }
+    }
+
+    func testReportsDisappearAfterTwoHours() {
+        let start = date(2026, 6, 1, 12)
+        let report = OwnReport(id: "a-m0", text: "Temiz", date: start)
+        XCTAssertEqual(report.status(now: start)?.ago, "Az önce")
+        XCTAssertEqual(report.status(now: start)?.expiresIn, "2 sa sonra kalkar")
+        XCTAssertEqual(report.status(now: start.addingTimeInterval(12 * 60))?.ago, "12 dk önce")
+        XCTAssertEqual(report.status(now: start.addingTimeInterval(12 * 60))?.expiresIn, "1 sa 48 dk sonra kalkar")
+        XCTAssertEqual(report.status(now: start.addingTimeInterval(119 * 60))?.expiresIn, "1 dk sonra kalkar")
+        XCTAssertNil(report.status(now: start.addingTimeInterval(120 * 60)))
+    }
+
+    func testMockStatusesUseTheSameOptions() {
+        let statuses = MockData.places(around: .defaultCenter).flatMap(\.statuses)
+        XCTAssertEqual(statuses.count, 6)
+        let options = StatusReport.options.map(\.text)
+        for status in statuses {
+            XCTAssertTrue(options.contains(status.text), status.text)
+            XCTAssertEqual(status.kind, StatusReport.kind(of: status.text))
+        }
+    }
+
+    func testProximityLimitIs150Meters() {
+        XCTAssertTrue(ProximityRule.isNear(150))
+        XCTAssertFalse(ProximityRule.isNear(151))
     }
 }

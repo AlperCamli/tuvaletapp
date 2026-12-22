@@ -468,7 +468,7 @@ struct NotificationsScreen: View {
              detail: "Halk Kütüphanesi için yazdığın puan bugün 12 kez açıldı.",
              when: "1 sa önce", kind: .ok) { $0.showPlaceOnMap("p6") },
         Item(id: 2, title: "Bildirdiğin durum doğrulandı",
-             detail: "Sahil Parkı WC · “Kağıt bitti” bildirimini 2 kişi daha onayladı.",
+             detail: "Sahil Parkı WC · “Kâğıt yok” bildirimini 2 kişi daha onayladı.",
              when: "Dün", kind: .warn) { $0.showPlaceOnMap("p2") },
         Item(id: 3, title: "Rozete 1 adım kaldı", detail: "Bir değerlendirme daha yaparsan Temizlik Kâşifi senin.",
              when: "2 gün önce", kind: .ok) { $0.profilePath = [.badges] },

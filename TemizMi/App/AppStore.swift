@@ -55,7 +55,7 @@ final class AppStore: ObservableObject {
     // Kullanıcının bu oturumdaki katkıları
     @Published private(set) var votes: [String: Int] = [:]
     @Published private(set) var myReplies: [String: [ReviewReply]] = [:]
-    @Published private(set) var myReports: [String: [LiveStatus]] = [:]
+    @Published private(set) var myReports: [String: [OwnReport]] = [:]
     @Published private(set) var user: UserState {
         didSet { saveUser() }
     }
@@ -222,7 +222,8 @@ final class AppStore: ObservableObject {
     func place(_ id: String) -> Place? { places.first { $0.id == id } }
 
     func statuses(for place: Place) -> [LiveStatus] {
-        (myReports[place.id] ?? []) + place.statuses
+        // Kendi bildirimlerin de herkesinki gibi 2 saat sonra kalkar.
+        (myReports[place.id] ?? []).compactMap { $0.status(now: Date()) } + place.statuses
     }
 
     func replies(for review: Review) -> [ReviewReply] {
@@ -236,7 +237,7 @@ final class AppStore: ObservableObject {
         if AppConfig.demoMode { return .verified(meters: 20) }
         guard location.isAuthorized, let me = location.coordinate else { return .unknown }
         let meters = Int(me.distance(to: place.coordinate).rounded())
-        return Double(meters) <= AppConfig.ratingRadiusMeters ? .verified(meters: meters) : .tooFar(meters: meters)
+        return ProximityRule.isNear(meters) ? .verified(meters: meters) : .tooFar(meters: meters)
     }
 
     // MARK: Oy, yanıt, durum, puan
@@ -262,11 +263,8 @@ final class AppStore: ObservableObject {
 
     /// Durum bildirimini yayınlar. Kazanılan rozetler, teşekkür animasyonu bitince `announce` ile duyurulur.
     func sendReport(for place: Place, text: String) -> StatusReportOutcome {
-        let kind = MockData.reportOptions.first { $0.text == text }?.kind ?? .warn
         let existing = myReports[place.id] ?? []
-        let status = LiveStatus(id: "\(place.id)-m\(existing.count)", text: text, kind: kind, ago: "Az önce",
-                                expiresIn: "3 sa sonra kalkar", confirmations: 1, isMine: true)
-        myReports[place.id] = [status] + existing
+        myReports[place.id] = [OwnReport(id: "\(place.id)-m\(existing.count)", text: text, date: Date())] + existing
         user.sentReports += 1
         let outcome = game.recordStatusReport(text: text, placeID: place.id, at: Date())
         Task { try? await service.submitStatusReport(placeID: place.id, text: text) }

@@ -18,12 +18,6 @@ enum MockData {
 
     static let recentSearches = ["Çınar AVM", "Kafe", "Metro"]
 
-    /// Canlı durum seçenekleri.
-    static let reportOptions: [(text: String, kind: StatusKind)] = [
-        ("Temiz", .ok), ("Şu an kapalı", .warn), ("Arızalı", .warn), ("Sabun bitti", .warn),
-        ("Kağıt bitti", .warn), ("Su yok", .warn), ("Sıra var", .warn), ("Kirli", .warn),
-    ]
-
     static let support = SupportSummary(
         raised: 6400, goal: 10000, backers: 142, daysLeft: 17, dailyCost: 50,
         spending: [
@@ -49,8 +43,8 @@ enum MockData {
                 sub: SubScores(cleanliness: 4.7, smell: 4.5, working: 4.8, safety: 4.4),
                 waitText: "Genelde sıra yok", firstLegText: "120 m", viewsToday: 46,
                 statuses: [
-                LiveStatus(id: "p1-s0", text: "Temiz, az önce silindi", kind: .ok, ago: "12 dk önce", expiresIn: "2 sa 48 dk sonra kalkar", confirmations: 3)
-                ],
+                StatusReport.status(id: "p1-s0", text: "Temiz", minutesAgo: 12, confirmations: 3)
+                ].compactMap { $0 },
                 reviews: [
                 Review(id: "p1-0", author: "Elif", score: 5, ago: "12 dk önce", text: "Sabun ve kağıt vardı, taharet musluğu çalışıyor.", votes: 24,
                        replies: [ReviewReply(id: "p1-0-r0", author: "Mert", text: "Ben de öğlen gittim, aynıydı.", ago: "5 dk önce", votes: 3)]),
@@ -69,8 +63,8 @@ enum MockData {
                 sub: SubScores(cleanliness: 3.1, smell: 2.8, working: 3.4, safety: 3.6),
                 waitText: "Hafta sonu sıra olur", firstLegText: "300 m", viewsToday: 46,
                 statuses: [
-                LiveStatus(id: "p2-s0", text: "Kağıt bitti", kind: .warn, ago: "35 dk önce", expiresIn: "2 sa 25 dk sonra kalkar", confirmations: 2)
-                ],
+                StatusReport.status(id: "p2-s0", text: "Kâğıt yok", minutesAgo: 35, confirmations: 2)
+                ].compactMap { $0 },
                 reviews: [
                 Review(id: "p2-0", author: "Zeynep", score: 3, ago: "35 dk önce", text: "Görevli var, ama kağıt bitmişti.", votes: 12,
                        replies: [ReviewReply(id: "p2-0-r0", author: "Can", text: "Akşam tekrar baktım, kağıt konmuştu.", ago: "10 dk önce", votes: 5)]),
@@ -106,9 +100,9 @@ enum MockData {
                 sub: SubScores(cleanliness: 1.9, smell: 1.7, working: 2.4, safety: 2.6),
                 waitText: "Akşam 5 dk+ sıra", firstLegText: "350 m", viewsToday: 46,
                 statuses: [
-                LiveStatus(id: "p4-s0", text: "Sıra var, 5 dk+", kind: .warn, ago: "8 dk önce", expiresIn: "52 dk sonra kalkar", confirmations: 4),
-                LiveStatus(id: "p4-s1", text: "Sabun bitti", kind: .warn, ago: "40 dk önce", expiresIn: "2 sa 20 dk sonra kalkar", confirmations: 2)
-                ],
+                StatusReport.status(id: "p4-s0", text: "Kalabalık", minutesAgo: 8, confirmations: 4),
+                StatusReport.status(id: "p4-s1", text: "Sabun yok", minutesAgo: 40, confirmations: 2)
+                ].compactMap { $0 },
                 reviews: [
                 Review(id: "p4-0", author: "Burak", score: 2, ago: "8 dk önce", text: "Sıra uzun, zemin ıslaktı.", votes: 31,
                        replies: [ReviewReply(id: "p4-0-r0", author: "Selin", text: "Sabah da aynıydı, zemin hep ıslak.", ago: "3 dk önce", votes: 2)]),
@@ -127,8 +121,8 @@ enum MockData {
                 sub: SubScores(cleanliness: 3.9, smell: 3.6, working: 3.7, safety: 4.0),
                 waitText: "Sabah sıra olur", firstLegText: "200 m", viewsToday: 46,
                 statuses: [
-                LiveStatus(id: "p5-s0", text: "Şu an kapalı", kind: .warn, ago: "2 sa önce", expiresIn: "1 sa sonra kalkar", confirmations: 1)
-                ],
+                StatusReport.status(id: "p5-s0", text: "Kapalı", minutesAgo: 60, confirmations: 1)
+                ].compactMap { $0 },
                 reviews: [
                 Review(id: "p5-0", author: "Ozan", score: 4, ago: "Dün", text: "Sabahları temiz, öğleden sonra dolu.", votes: 4)
                 ]),
@@ -145,8 +139,8 @@ enum MockData {
                 sub: SubScores(cleanliness: 4.9, smell: 4.8, working: 4.7, safety: 4.9),
                 waitText: "Sıra yok", firstLegText: "600 m", viewsToday: 46,
                 statuses: [
-                LiveStatus(id: "p6-s0", text: "Sabun yeni dolduruldu", kind: .ok, ago: "2 sa önce", expiresIn: "1 sa sonra kalkar", confirmations: 1)
-                ],
+                StatusReport.status(id: "p6-s0", text: "Temiz", minutesAgo: 60, confirmations: 1)
+                ].compactMap { $0 },
                 reviews: [
                 Review(id: "p6-0", author: "Ece", score: 5, ago: "2 sa önce", text: "Engelli tuvaleti geniş, acil çağrı butonu var.", votes: 27),
                 Review(id: "p6-1", author: "Kerem", score: 5, ago: "4 gün önce", text: "Bebek bakım masası temiz.", votes: 11)

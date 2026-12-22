@@ -12,7 +12,7 @@ enum StatusKind: String, Codable, Sendable {
     case ok, warn
 }
 
-/// Kullanıcıların bildirdiği, birkaç saat sonra kendiliğinden kalkan canlı durum.
+/// Kullanıcıların bildirdiği, 2 saat sonra kendiliğinden kalkan canlı durum.
 struct LiveStatus: Identifiable, Hashable, Codable, Sendable {
     var id: String
     var text: String
