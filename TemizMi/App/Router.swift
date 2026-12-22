@@ -5,7 +5,7 @@ enum AppTab: Hashable {
 }
 
 enum ProfileRoute: Hashable {
-    case notifications, settings, badges, wardrobe, fairPlay
+    case notifications, settings, badges, title, wardrobe, fairPlay
 }
 
 /// Topluluk sekmesinde açılan sayfalar.

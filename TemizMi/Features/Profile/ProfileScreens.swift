@@ -13,6 +13,7 @@ struct ProfileStack: View {
                     case .settings: SettingsScreen()
                     case .fairPlay: FairPlayScreen()
                     case .badges: BadgesScreen()
+                    case .title: TitleScreen()
                     case .wardrobe: WardrobeScreen()
                     }
                 }
@@ -26,8 +27,19 @@ struct ProfileHome: View {
     @EnvironmentObject private var router: Router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private struct Bubble {
+        var text: String
+        var start: Date
+        /// Dokunma balonu kendi kendine söner; tepki balonu (A8) bir süre kalır.
+        var isTap: Bool
+    }
+
     @State private var mood: Mood = .happy
-    @State private var bubble: String?
+    @State private var bubble: Bubble?
+    @State private var taps = AvatarTapTracker()
+    /// Son verilen puan: sahnenin altındaki şerit.
+    @State private var lastRating: PendingReaction?
+    @State private var lastRatingStart = Date()
     @State private var motion: AvatarReaction?
     @State private var motionStart = Date()
     @State private var nicknameOpen = false
@@ -74,7 +86,10 @@ struct ProfileHome: View {
         .onAppear { playPendingReaction() }
         .onDisappear {
             reactionTask?.cancel()
+            mood = .happy
             motion = nil
+            bubble = nil
+            lastRating = nil
         }
         .sheet(isPresented: $nicknameOpen) {
             NicknameSheet().presentationDetents([.medium, .large])
@@ -92,12 +107,22 @@ struct ProfileHome: View {
                     .frame(maxWidth: 230)
             }
             .buttonStyle(.plain)
-            .overlay(alignment: .top) {
+            .overlay(alignment: .topTrailing) {
                 if let bubble {
-                    SpeechBubble(text: bubble)
-                        .offset(y: -16)
-                        .transition(.scale(scale: 0.2, anchor: .bottom).combined(with: .opacity))
+                    MotionFrameView(start: bubble.start, duration: bubble.isTap ? BubbleMotion.tapDuration : 0.85,
+                                    frame: bubble.isTap ? BubbleMotion.tap : BubbleMotion.reaction) {
+                        SpeechBubble(text: bubble.text, hasTail: !bubble.isTap)
+                    }
+                    .fixedSize()
+                    // Tepki balonu prototipteki gibi sahnenin sağ kenarından taşar.
+                    .padding(bubble.isTap ? 10 : 0)
+                    .offset(x: bubble.isTap ? 0 : 24)
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
                 }
+            }
+            .overlay(alignment: .bottom) {
+                if let lastRating { lastRatingStrip(lastRating) }
             }
             .padding(.top, 14)
             .accessibilityLabel("Avatarın: \(game.look.summary)")
@@ -116,15 +141,19 @@ struct ProfileHome: View {
 
             HStack(spacing: 6) {
                 if let title = game.titleDef {
-                    HStack(spacing: 5) {
-                        Circle().fill(title.rarity.color.color).frame(width: 8, height: 8)
-                        Text(title.title).font(.app(13, .bold))
+                    Button { router.profilePath.append(.title) } label: {
+                        HStack(spacing: 6) {
+                            TitleChip(badge: title)
+                            Text("Değiştir").font(.app(12)).foregroundStyle(Theme.muted)
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                     }
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 30)
-                    .background(Theme.surface2, in: Capsule())
+                    .buttonStyle(.plain)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Unvan: \(title.title)")
+                    .accessibilityHint("Değiştirmek için dokun")
+                    .accessibilityAddTraits(.isButton)
                 }
                 if let tier = game.tier {
                     HStack(spacing: 5) {
@@ -150,37 +179,64 @@ struct ProfileHome: View {
         .card(padding: 16)
     }
 
-    /// A8: verilen puanın tepkisi, kullanıcı profilini açınca oynar.
-    private func playPendingReaction() {
-        guard router.profilePath.isEmpty, let reaction = store.takeReaction() else { return }
-        react(mood: reaction.mood, motion: reaction.motion, text: reaction.bubble, seconds: 4)
+    /// A8 şeridi: son puanlanan yer, puanın renginde. Dokununca o tuvaletin sayfası açılır.
+    private func lastRatingStrip(_ rating: PendingReaction) -> some View {
+        let style = ScoreStyle.of(rating.score)
+        return MotionFrameView(start: lastRatingStart, duration: 1.15, frame: BubbleMotion.strip) {
+            Button {
+                if store.place(rating.placeID) != nil { router.openPlace(rating.placeID) }
+            } label: {
+                Text("Son puanın: \(rating.placeName) · \(rating.score)")
+                    .font(.app(14, .extraBold))
+                    .foregroundStyle(style.ink.color)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .padding(.horizontal, 12)
+                    .frame(maxWidth: 246, minHeight: 33)
+                    .background(style.fill.color, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Theme.artInk, lineWidth: 1.5))
+                    .padding(.vertical, 6)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Tuvaletin sayfasını açar")
+        }
+        .padding(.horizontal, -8)
+        .padding(.bottom, -3)
     }
 
+    /// A8: verilen puanın tepkisi, kullanıcı profilini açınca bir kez oynar. Yeni puan yoksa avatar sakindir.
+    private func playPendingReaction() {
+        guard router.profilePath.isEmpty, let reaction = store.takeReaction() else { return }
+        lastRating = reaction
+        lastRatingStart = Date()
+        play(reaction.motion, mood: reaction.mood, text: reaction.bubble, isTap: false, bubbleSeconds: 4.85)
+    }
+
+    /// D8: her dokunuşta zıplar ve ses balonu çıkarır; art arda hızlı dokununca başı döner.
     private func tapAvatar() {
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
         store.avatarTapped()
-        react(mood: .wow, motion: .hop, text: store.game.look.animal.sound, seconds: 1.5)
+        let kind = taps.tap(at: Date().timeIntervalSinceReferenceDate)
+        play(kind, mood: .happy, text: kind == .dizzy ? AvatarTapTracker.dizzyText : store.game.look.animal.sound,
+             isTap: true, bubbleSeconds: BubbleMotion.tapDuration)
     }
 
-    /// Hayvan hemen hareket eder; konuşma balonu prototipteki gibi 0,45 sn sonra yükselir.
-    private func react(mood newMood: Mood, motion newMotion: AvatarReaction, text: String, seconds: Double) {
+    private func play(_ newMotion: AvatarReaction, mood newMood: Mood, text: String, isTap: Bool, bubbleSeconds: Double) {
         reactionTask?.cancel()
+        let now = Date()
+        mood = newMood
+        motionStart = now
+        motion = newMotion
+        bubble = Bubble(text: text, start: now, isTap: isTap)
+        UIAccessibility.post(notification: .announcement, argument: text)
         reactionTask = Task { @MainActor in
-            mood = newMood
-            motionStart = Date()
-            motion = newMotion
-            try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 450))
-            guard !Task.isCancelled else { return }
-            withAnimation(reduceMotion ? .easeOut(duration: 0.3) : .spring(response: 0.4, dampingFraction: 0.55)) {
-                bubble = text
-            }
-            UIAccessibility.post(notification: .announcement, argument: text)
-            try? await Task.sleep(for: .seconds(max(0.1, newMotion.totalDuration - 0.45)))
+            try? await Task.sleep(for: .seconds(newMotion.totalDuration))
             guard !Task.isCancelled else { return }
             motion = nil
-            try? await Task.sleep(for: .seconds(seconds))
+            try? await Task.sleep(for: .seconds(max(0, bubbleSeconds - newMotion.totalDuration)))
             guard !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.25)) {
+            withAnimation(isTap && !reduceMotion ? nil : .easeOut(duration: 0.25)) {
                 mood = .happy
                 bubble = nil
             }
@@ -344,17 +400,50 @@ struct ProfileHome: View {
 /// Avatarın konuşma balonu.
 struct SpeechBubble: View {
     let text: String
+    var hasTail = false
 
     var body: some View {
         Text(text)
-            .font(.app(14, .bold))
+            .font(.app(hasTail ? 14 : 13, .extraBold))
             .foregroundStyle(Theme.ink)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(Theme.surface, in: Capsule())
-            .overlay(Capsule().strokeBorder(Theme.line))
-            .shadow(color: Theme.shadow, radius: 8, y: 3)
+            .padding(.horizontal, hasTail ? 14 : 10)
+            .padding(.vertical, hasTail ? 9 : 3)
+            .background {
+                BubbleShape(hasTail: hasTail).fill(Theme.surface)
+                BubbleShape(hasTail: hasTail).stroke(Theme.artInk, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+            }
             .accessibilityHidden(true)
+    }
+}
+
+/// 14 pt köşeli balon; kuyruğu sol alttan avatara iner.
+private struct BubbleShape: Shape {
+    let hasTail: Bool
+
+    func path(in rect: CGRect) -> Path {
+        let box = Path(roundedRect: rect, cornerRadius: min(14, rect.height / 2), style: .continuous)
+        guard hasTail else { return box }
+        var tail = Path()
+        tail.move(to: CGPoint(x: rect.minX + 18, y: rect.maxY - 2))
+        tail.addLine(to: CGPoint(x: rect.minX + 12, y: rect.maxY + 10))
+        tail.addLine(to: CGPoint(x: rect.minX + 30, y: rect.maxY - 2))
+        tail.closeSubpath()
+        return box.union(tail)
+    }
+}
+
+/// Unvan etiketi: nadirlik rengi ve unvan.
+struct TitleChip: View {
+    let badge: BadgeDef
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Circle().fill(badge.rarity.color.color).frame(width: 8, height: 8)
+            Text(badge.title).font(.app(13, .bold)).foregroundStyle(Theme.ink)
+        }
+        .padding(.horizontal, 12)
+        .frame(minHeight: 30)
+        .background(Theme.surface2, in: Capsule())
     }
 }
 

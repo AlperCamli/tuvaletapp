@@ -212,17 +212,27 @@ struct AvatarHeadView: View {
     }
 }
 
-/// Rozet. Kazanılmamışsa soluk, gizliyse soru işaretli çizilir.
+/// Rozet. Kazanılmamışsa soluk, gizliyse soru işaretli çizilir. Kazanılmış rozetin parıltısı yanıp söner,
+/// Efsanevi ve Mitik rozetin ışınları yavaşça döner.
 struct MedalView: View {
     let badge: BadgeDef
     var earned = true
     var size: CGFloat = 56
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        DrawingView(drawing: MedalArt.medal(badge, secret: badge.isSecret && !earned))
+        if earned && !reduceMotion && MedalArt.isAnimated(badge.rarity) {
+            TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
+                DrawingView(drawing: MedalArt.medal(badge, time: timeline.date.timeIntervalSinceReferenceDate))
+            }
             .frame(width: size, height: size)
-            .saturation(earned ? 1 : 0)
-            .opacity(earned ? 1 : 0.45)
+        } else {
+            DrawingView(drawing: MedalArt.medal(badge, secret: badge.isSecret && !earned))
+                .frame(width: size, height: size)
+                .saturation(earned ? 1 : 0)
+                .opacity(earned ? 1 : 0.45)
+        }
     }
 }
 

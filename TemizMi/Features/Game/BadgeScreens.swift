@@ -1,21 +1,49 @@
 import SwiftUI
 
 /// Rozet kataloğu: 10 kategoride 46 rozet, nadirliğe göre farklı biçim ve kurdele.
+/// Bir rozete dokununca üstteki avatar o sütuna eğilir ve konuşur, altta rozetin özeti açılır.
 struct BadgesScreen: View {
     @EnvironmentObject private var store: AppStore
     @State private var category: BadgeCategory?
     @State private var rarity: Rarity?
     @State private var selected: BadgeDef?
+    @State private var detail: BadgeDef?
+    @State private var peeks = 0
 
+    /// Kazanılanlar önde, ikisi de nadirden yaygına.
     private var list: [BadgeDef] {
-        GameCatalog.badges.filter {
+        let game = store.game
+        let matching = GameCatalog.badges.filter {
             (category == nil || $0.category == category) && (rarity == nil || $0.rarity == rarity)
         }
+        var sorted: [BadgeDef] = []
+        for earned in [true, false] {
+            for level in Rarity.allCases.reversed() {
+                sorted += matching.filter { game.has($0.id) == earned && $0.rarity == level }
+            }
+        }
+        return sorted
+    }
+
+    private var watcherText: String? {
+        guard let selected else { return nil }
+        return store.game.has(selected.id) ? "\(selected.title) unvanı senin!" : "Bunu birlikte alalım mı?"
+    }
+
+    private func select(_ badge: BadgeDef) {
+        UISelectionFeedbackGenerator().selectionChanged()
+        withAnimation(.easeOut(duration: 0.2)) { selected = badge }
+        peeks += 1
+        if store.game.unseen.contains(badge.id) {
+            store.updateGame { $0.markSeen(badge.id) }
+        }
+        if let watcherText { UIAccessibility.post(notification: .announcement, argument: watcherText) }
     }
 
     var body: some View {
         let game = store.game
         let earnedCount = game.earned.count
+        let list = self.list
 
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
@@ -28,7 +56,7 @@ struct BadgesScreen: View {
                         }
                     }
                     ProgressBar(fraction: Double(earnedCount) / Double(GameCatalog.badges.count), height: 8)
-                    Text("Bir rozete dokun: koşulunu, hediyesini ve unvanını gör. Üç rozeti vitrine sabitleyebilirsin.")
+                    Text("Kazandığın üç rozeti vitrine sabitleyebilir, birini unvan olarak kullanabilirsin.")
                         .font(.app(13))
                         .foregroundStyle(Theme.muted)
                 }
@@ -66,11 +94,10 @@ struct BadgesScreen: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 30)
                 } else {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
                         ForEach(list) { badge in
-                            BadgeCell(badge: badge, earned: game.has(badge.id), isNew: game.unseen.contains(badge.id)) {
-                                selected = badge
-                            }
+                            BadgeCell(badge: badge, earned: game.has(badge.id), isNew: game.unseen.contains(badge.id),
+                                      isSelected: selected?.id == badge.id) { select(badge) }
                         }
                     }
                 }
@@ -89,9 +116,31 @@ struct BadgesScreen: View {
             .padding(.bottom, 28)
         }
         .background(Theme.bg)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 4) {
+                WatcherView(look: game.look, tilt: AvatarArt.watcherTilt(index: list.firstIndex { $0.id == selected?.id }),
+                            says: watcherText, peeks: peeks)
+                if selected == nil {
+                    Text("Bir rozete dokun, avatarın ona dönsün.").font(.app(13)).foregroundStyle(Theme.muted)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 6)
+            .background(Theme.bg)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let selected {
+                BadgeSummary(badge: selected, earned: game.has(selected.id)) { detail = selected }
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 10)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .onChange(of: category) { _, _ in selected = nil }
+        .onChange(of: rarity) { _, _ in selected = nil }
         .navigationTitle("Rozetler")
-        .navigationBarTitleDisplayMode(.large)
-        .sheet(item: $selected) { badge in
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $detail) { badge in
             BadgeDetailSheet(badge: badge)
                 .presentationDetents([.medium, .large])
         }
@@ -102,6 +151,7 @@ private struct BadgeCell: View {
     let badge: BadgeDef
     let earned: Bool
     let isNew: Bool
+    let isSelected: Bool
     let action: () -> Void
 
     private var isHidden: Bool { badge.isSecret && !earned }
@@ -109,34 +159,61 @@ private struct BadgeCell: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 6) {
-                MedalView(badge: badge, earned: earned, size: 58)
+                MedalView(badge: badge, earned: earned, size: 48)
                 Text(isHidden ? "Gizli rozet" : badge.name)
-                    .font(.app(13, .bold))
+                    .font(.app(11, .bold))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(2)
-                    .minimumScaleFactor(0.85)
-                HStack(spacing: 4) {
-                    Circle().fill(badge.rarity.color.color).frame(width: 7, height: 7)
-                    Text(badge.rarity.name).font(.app(11)).foregroundStyle(Theme.muted)
-                }
+                    .minimumScaleFactor(0.8)
             }
             .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity, minHeight: 122, alignment: .top)
-            .card(padding: 10)
+            .frame(maxWidth: .infinity, minHeight: 84, alignment: .top)
+            .card(padding: 6)
+            .overlay {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.primaryText, lineWidth: 2)
+                }
+            }
             .overlay(alignment: .topTrailing) {
                 if isNew {
-                    StatusPill(text: "yeni", kind: .ok, small: true).padding(6)
+                    StatusPill(text: "yeni", kind: .ok, small: true).padding(3)
                 }
             }
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
     private var label: String {
         if isHidden { return "Gizli rozet, \(badge.rarity.name), kazanılmadı" }
         return "\(badge.name), \(badge.rarity.name), " + (earned ? "kazanıldı" : "kazanılmadı") + (isNew ? ", yeni" : "")
+    }
+}
+
+/// Seçilen rozetin özeti: ad, koşul, nadirlik, tip ve unvan.
+private struct BadgeSummary: View {
+    let badge: BadgeDef
+    let earned: Bool
+    let onDetail: () -> Void
+
+    var body: some View {
+        let hidden = badge.isSecret && !earned
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(hidden ? "Gizli rozet" : badge.name).font(.app(16, .extraBold))
+                Text(hidden ? "Koşulu ilk kazanılınca görünür." : badge.condition).font(.app(14))
+                Text("\(badge.rarity.name) · \(badge.rarity.medalName) · Unvan: \(hidden ? "?" : badge.title)")
+                    .font(.app(12))
+                    .foregroundStyle(Theme.muted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            Button("Ayrıntılar", action: onDetail)
+                .buttonStyle(.app(.secondary, compact: true, fullWidth: false))
+        }
+        .card(shadow: true)
     }
 }
 
@@ -188,7 +265,7 @@ struct BadgeDetailSheet: View {
                         .font(.app(13, .bold))
                         .foregroundStyle(Theme.muted)
                 }
-                Text(hidden ? "Koşulu sürpriz. Kazanınca ne olduğunu görürsün." : badge.condition)
+                Text(hidden ? "Koşulu ilk kazanılınca görünür." : badge.condition)
                     .font(.app(16))
                     .multilineTextAlignment(.center)
 
